@@ -11,6 +11,7 @@ import {
   Undo2
 } from 'lucide-react';
 import { COLORING_TEMPLATES } from '../data/coloringTemplates';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
 type ToolMode = 'fill' | 'brush' | 'spray' | 'eraser' | 'eyedropper';
@@ -90,7 +91,7 @@ export function ColoringGame() {
     // Load line-art image for flood-fill boundary detection
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = template.image;
+    img.src = resolveAssetUrl(template.image);
     img.onload = () => {
       const offCanvas = document.createElement('canvas');
       offCanvas.width = template.width;
@@ -379,7 +380,7 @@ export function ColoringGame() {
     // Blend line-art image on top with multiply mode
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = template.image;
+    img.src = resolveAssetUrl(template.image);
     img.onload = () => {
       ctx.globalCompositeOperation = 'multiply';
       ctx.drawImage(img, 0, 0, out.width, out.height);
@@ -453,7 +454,7 @@ export function ColoringGame() {
 
         {/* Top: Pure User-Attached Vector Drawing blended with 'multiply' (keeps black lines 100% crisp) */}
         <img
-          src={template.image}
+          src={resolveAssetUrl(template.image)}
           alt={template.title}
           className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
           style={{ mixBlendMode: 'multiply' }}

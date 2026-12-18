@@ -10,6 +10,7 @@ import {
   toPersianDigits,
   type PieceEdges
 } from '../utils/gameLogic';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
 interface JigsawGameProps {
@@ -121,7 +122,7 @@ function JigsawPieceSvg({
       </defs>
       <g clipPath={`url(#${clipId})`}>
         <image
-          href={image}
+          href={resolveAssetUrl(image)}
           x={-col * 100}
           y={-row * 100}
           width={cols * 100}
@@ -409,7 +410,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
               {/* Hint background preview */}
               {showHint && (
                 <img
-                  src={config.image}
+                  src={resolveAssetUrl(config.image)}
                   alt="پیش‌نمایش راهنما"
                   className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
                 />

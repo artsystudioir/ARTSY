@@ -4,6 +4,7 @@ import { ARTISTS } from '../data/artists';
 import { ART_STYLES } from '../data/artStyles';
 import { ARTWORKS, FEATURED_IDS, HISTORY_IDS, getArtworkCardPosition } from '../data/artworks';
 import { QUIZ_LEVELS } from '../data/quizzes';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 import type { AppView } from './Header';
@@ -73,7 +74,7 @@ export function HomeView({
           >
             <div className="w-[114px] h-[186px] overflow-hidden flex items-center justify-center mb-2">
               <img
-                src="/assets/aistudio/logo_c7a0e443.png"
+                src={resolveAssetUrl('/assets/aistudio/logo_c7a0e443.png')}
                 alt="آرت‌زی"
                 className="w-[218%] max-w-none shrink-0"
               />
@@ -119,7 +120,7 @@ export function HomeView({
                   className="w-[78px] sm:w-[175px] h-[120px] sm:h-[160px] rounded-[10px] overflow-hidden border border-[#C7BA97] shadow-sm -mr-5 sm:-mr-9 opacity-90 hover:opacity-100 transition-all z-0"
                 >
                   <img
-                    src={prevArt.image}
+                    src={resolveAssetUrl(prevArt.image)}
                     alt={prevArt.title}
                     style={{ objectPosition: getArtworkCardPosition(prevArt.id) }}
                     className="w-full h-full object-cover"
@@ -138,7 +139,7 @@ export function HomeView({
                     className="relative block w-[144px] sm:w-[255px] h-[155px] sm:h-[205px] rounded-[12px] overflow-hidden border-2 border-[#EFE6CA] shadow-lg hover:scale-[1.02] transition-transform"
                   >
                     <img
-                      src={current.image}
+                      src={resolveAssetUrl(current.image)}
                       alt={current.title}
                       style={{ objectPosition: getArtworkCardPosition(current.id) }}
                       className="w-full h-full object-cover"
@@ -165,7 +166,7 @@ export function HomeView({
                   className="w-[78px] sm:w-[175px] h-[120px] sm:h-[160px] rounded-[10px] overflow-hidden border border-[#C7BA97] shadow-sm -ml-5 sm:-ml-9 opacity-90 hover:opacity-100 transition-all z-10"
                 >
                   <img
-                    src={nextArt.image}
+                    src={resolveAssetUrl(nextArt.image)}
                     alt={nextArt.title}
                     style={{ objectPosition: getArtworkCardPosition(nextArt.id) }}
                     className="w-full h-full object-cover"
@@ -307,7 +308,7 @@ export function HomeView({
                       className="w-full h-[165px] rounded-[10px] overflow-hidden border shadow-xs"
                     >
                       <img
-                        src={art.image}
+                        src={resolveAssetUrl(art.image)}
                         alt={art.title}
                         style={{ objectPosition: getArtworkCardPosition(art.id) }}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -539,7 +540,7 @@ export function HomeView({
                     className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 shadow-xs"
                   >
                     <img
-                      src={artist.portrait}
+                      src={resolveAssetUrl(artist.portrait)}
                       alt={artist.name}
                       className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                     />

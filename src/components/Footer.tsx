@@ -1,5 +1,6 @@
 import { Instagram, Send } from 'lucide-react';
 import type { AppView } from './Header';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
 interface FooterProps {
@@ -64,7 +65,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
         >
           <div className="w-[54px] h-[88px] overflow-hidden flex items-center justify-center">
             <img
-              src="/assets/aistudio/logo_c7a0e443.png"
+              src={resolveAssetUrl('/assets/aistudio/logo_c7a0e443.png')}
               alt="لوگوی آرت‌زی"
               className="w-[218%] max-w-none shrink-0"
             />

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { getPortraitObjectPosition } from '../data/artists';
 import { ARTWORKS } from '../data/artworks';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
 
@@ -82,10 +83,12 @@ export function ArtworkDetailView({
   const thumbCoverX = isWideForThumb ? imgAspect / THUMB_BOX_ASPECT : 1;
   const thumbCoverY = isWideForThumb ? 1 : THUMB_BOX_ASPECT / imgAspect;
 
+  const artImageUrl = resolveAssetUrl(art.image);
+
   const handleDownloadArtwork = async () => {
     soundEngine.playTap();
     try {
-      const response = await fetch(art.image);
+      const response = await fetch(artImageUrl);
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -97,7 +100,7 @@ export function ArtworkDetailView({
       document.body.removeChild(a);
     } catch {
       const a = document.createElement('a');
-      a.href = art.image;
+      a.href = artImageUrl;
       a.download = `${art.title}.jpg`;
       a.target = '_blank';
       document.body.appendChild(a);
@@ -145,7 +148,7 @@ export function ArtworkDetailView({
                 />
                 <img
                   ref={heroImgRef}
-                  src={art.image}
+                  src={artImageUrl}
                   alt={art.title}
                   onLoad={(e) => {
                     const { naturalWidth, naturalHeight } = e.currentTarget;
@@ -309,7 +312,7 @@ export function ArtworkDetailView({
                 >
                   <div className="w-full aspect-[3/2] overflow-hidden bg-[#D5C9A8] flex items-center justify-center">
                     <img
-                      src={art.image}
+                      src={artImageUrl}
                       alt={crop.title}
                       style={getCenteredCropTransform(
                         crop.posX,
@@ -343,7 +346,7 @@ export function ArtworkDetailView({
           className="w-full text-right bg-[#CFC4A3] hover:bg-[#C6BA96] border-t border-[#B9AD8A] px-6 sm:px-10 py-4 flex items-center gap-4 transition-colors group"
         >
           <img
-            src={art.artistAvatar}
+            src={resolveAssetUrl(art.artistAvatar)}
             alt={art.artist}
             style={{ objectPosition: getPortraitObjectPosition(art.artistId) }}
             className="w-16 h-16 rounded-full object-cover border-2 border-[#EFE6CA] shrink-0 shadow-xs"

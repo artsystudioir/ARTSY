@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { ARTISTS, getNotableWorkCardPosition, getPortraitObjectPosition, type ArtistNotableWork } from '../data/artists';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
@@ -87,7 +88,7 @@ export function ArtistDetailView({
 
             <div className="w-[210px] sm:w-[240px] h-[250px] sm:h-[285px] mx-auto rounded-[18px] overflow-hidden border-2 border-[#C7BA97] shadow-md bg-[#E8DCC0]">
               <img
-                src={artist.portrait}
+                src={resolveAssetUrl(artist.portrait)}
                 alt={artist.name}
                 style={{ objectPosition: getPortraitObjectPosition(artist.id) }}
                 className="w-full h-full object-cover"
@@ -154,7 +155,7 @@ export function ArtistDetailView({
                 >
                   <div className="w-full h-[160px] overflow-hidden bg-[#D5C9A8]">
                     <img
-                      src={work.image}
+                      src={resolveAssetUrl(work.image)}
                       alt={work.title}
                       style={{ objectPosition: getNotableWorkCardPosition(work.id) }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -221,7 +222,7 @@ export function ArtistDetailView({
             <div className="w-full bg-[#EFE3C2] p-4 pb-2 flex items-center justify-center">
               <div className="inline-flex rounded-[12px] overflow-hidden border border-[#C7BA97] shadow-sm bg-[#E8DCC0]">
                 <img
-                  src={previewWork.image}
+                  src={resolveAssetUrl(previewWork.image)}
                   alt={previewWork.title}
                   className="block max-w-full max-h-[320px] sm:max-h-[360px] w-auto h-auto"
                 />

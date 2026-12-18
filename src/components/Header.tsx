@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Home, Menu, Music, Search, User, Volume2, VolumeX, X } from 'lucide-react';
 import { ARTISTS, type Artist } from '../data/artists';
 import { ARTWORKS, getArtworkCardPosition, type Artwork } from '../data/artworks';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { sanitizeInput, type PublicUser } from '../utils/auth';
 import { searchArtists, searchArtworks } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
@@ -115,7 +116,7 @@ export function Header({
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border-2 bg-black/5 shrink-0 shadow-xs"
               >
                 <img
-                  src={currentUser.avatar}
+                  src={resolveAssetUrl(currentUser.avatar)}
                   alt={currentUser.displayName}
                   className="w-full h-full object-cover"
                 />
@@ -174,7 +175,7 @@ export function Header({
           >
             <div className="w-[116px] sm:w-[172px] h-[46px] sm:h-[69px] overflow-hidden">
               <img
-                src="/assets/aistudio/logo2_a40b83cb.png"
+                src={resolveAssetUrl('/assets/aistudio/logo2_a40b83cb.png')}
                 alt="آرت‌زی ARTSY"
                 className="w-full h-auto block"
               />
@@ -251,7 +252,7 @@ export function Header({
                       className="w-full flex items-center gap-3 px-3.5 py-2.5 text-right hover:bg-[var(--ui-card-bg)] border-b border-[var(--ui-card-border)] last:border-b-0 transition-colors"
                     >
                       <img
-                        src={artist.portrait}
+                        src={resolveAssetUrl(artist.portrait)}
                         alt={artist.name}
                         className="w-11 h-11 rounded-full object-cover object-top shrink-0 border border-[var(--ui-card-border)]"
                       />
@@ -277,7 +278,7 @@ export function Header({
                       className="w-full flex items-center gap-3 px-3.5 py-2.5 text-right hover:bg-[var(--ui-card-bg)] border-b border-[var(--ui-card-border)] last:border-b-0 transition-colors"
                     >
                       <img
-                        src={art.image}
+                        src={resolveAssetUrl(art.image)}
                         alt={art.title}
                         style={{ objectPosition: getArtworkCardPosition(art.id) }}
                         className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[var(--ui-card-border)]"

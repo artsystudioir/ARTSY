@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { QUIZ_LEVELS } from '../data/quizzes';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { evaluateQuiz, formatPersianTimer, toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -164,7 +165,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
         <div className="max-w-[540px] mx-auto mb-7 rounded-[14px] border-2 border-[#C7BA97] bg-[#EFE4C4] p-2 shadow-sm">
           <div className="w-full h-[250px] sm:h-[310px] rounded-[10px] overflow-hidden">
             <img
-              src={currentQuestion.image}
+              src={resolveAssetUrl(currentQuestion.image)}
               alt="تصویر سوال آزمون"
               style={{
                 transform: `scale(${currentQuestion.crop.scale})`,
@@ -178,7 +179,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
         <div className="flex justify-center mb-7">
           <div className="inline-flex rounded-[14px] border-2 border-[#C7BA97] bg-[#EFE4C4] p-2 shadow-sm max-w-[540px]">
             <img
-              src={currentQuestion.image}
+              src={resolveAssetUrl(currentQuestion.image)}
               alt="تصویر سوال آزمون"
               className="block max-w-full max-h-[290px] sm:max-h-[340px] w-auto h-auto rounded-[10px]"
             />

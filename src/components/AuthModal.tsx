@@ -19,6 +19,7 @@ import {
   Music
 } from 'lucide-react';
 import { ARTWORKS } from '../data/artworks';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   CURATED_AVATARS,
   getStoredUsers,
@@ -307,7 +308,7 @@ export function AuthModal({
                 className="w-18 h-18 rounded-full overflow-hidden border-2 bg-black/5 shrink-0 shadow-xs relative"
               >
                 <img
-                  src={currentUser.avatar}
+                  src={resolveAssetUrl(currentUser.avatar)}
                   alt={currentUser.displayName}
                   className="w-full h-full object-cover"
                 />
@@ -505,7 +506,7 @@ export function AuthModal({
                         className="border rounded-xl p-2.5 flex items-center gap-3 shadow-xs hover:border-[var(--ui-accent)] transition-all group"
                       >
                         <img
-                          src={art.image}
+                          src={resolveAssetUrl(art.image)}
                           alt={art.title}
                           className="w-16 h-16 rounded-lg object-cover shrink-0 border border-black/10"
                         />
@@ -577,7 +578,7 @@ export function AuthModal({
                         className="border rounded-xl p-2.5 flex items-center gap-3 shadow-xs hover:border-[var(--ui-accent)] transition-all group"
                       >
                         <img
-                          src={art.image}
+                          src={resolveAssetUrl(art.image)}
                           alt={art.title}
                           className="w-16 h-16 rounded-lg object-cover shrink-0 border border-black/10"
                         />
@@ -711,7 +712,7 @@ export function AuthModal({
                         }`}
                       >
                         <img
-                          src={avatar.url}
+                          src={resolveAssetUrl(avatar.url)}
                           alt={avatar.name}
                           className="w-12 h-12 rounded-full object-cover border"
                         />
@@ -842,7 +843,7 @@ export function AuthModal({
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <img
-                            src={u.avatar}
+                            src={resolveAssetUrl(u.avatar)}
                             alt={u.displayName}
                             className="w-10 h-10 rounded-full object-cover border"
                           />
@@ -962,7 +963,7 @@ export function AuthModal({
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <img
-                              src={u.avatar}
+                              src={resolveAssetUrl(u.avatar)}
                               alt={u.displayName}
                               className="w-8 h-8 rounded-full object-cover border border-black/15 shrink-0"
                             />
@@ -1005,7 +1006,7 @@ export function AuthModal({
                         >
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <img
-                              src={track.coverUrl}
+                              src={resolveAssetUrl(track.coverUrl)}
                               alt={track.title}
                               className="w-11 h-11 rounded-lg object-cover border border-black/15 shrink-0"
                             />
@@ -1018,7 +1019,7 @@ export function AuthModal({
                               </div>
                               <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#5C5040]">
                                 <img
-                                  src={track.uploaderAvatar}
+                                  src={resolveAssetUrl(track.uploaderAvatar)}
                                   alt=""
                                   className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
                                 />
@@ -1223,7 +1224,7 @@ export function AuthModal({
                           className="flex items-center gap-2 px-3 py-1.5 border rounded-xl hover:border-[var(--ui-accent)] text-xs font-bold transition-all shadow-xs"
                         >
                           <img
-                            src={u.avatar}
+                            src={resolveAssetUrl(u.avatar)}
                             alt={u.displayName}
                             className="w-5 h-5 rounded-full object-cover"
                           />
@@ -1453,7 +1454,7 @@ export function AuthModal({
                         }`}
                       >
                         <img
-                          src={avatar.url}
+                          src={resolveAssetUrl(avatar.url)}
                           alt={avatar.name}
                           className="w-10 h-10 rounded-full object-cover border"
                         />

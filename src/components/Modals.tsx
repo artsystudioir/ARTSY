@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
 interface ModalProps {
@@ -41,7 +42,7 @@ export function AboutModal({ open, onClose }: ModalProps) {
         <div className="flex justify-center mb-3">
           <div className="w-[74px] h-[122px] overflow-hidden flex items-center justify-center">
             <img
-              src="/assets/aistudio/logo_c7a0e443.png"
+              src={resolveAssetUrl('/assets/aistudio/logo_c7a0e443.png')}
               alt="لوگوی آرت‌زی"
               className="w-[218%] max-w-none shrink-0"
             />
@@ -65,7 +66,7 @@ export function AboutModal({ open, onClose }: ModalProps) {
             className="w-16 h-16 rounded-full overflow-hidden border-2 bg-black/5 shrink-0 shadow-xs"
           >
             <img
-              src="/assets/aistudio/image_82daf650.png"
+              src={resolveAssetUrl('/assets/aistudio/image_82daf650.png')}
               alt="پریِ نینیا"
               className="w-full h-full object-cover object-[52%_56%] -rotate-90 scale-110"
             />

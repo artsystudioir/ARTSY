@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -151,7 +152,7 @@ export function GuessGame({ onCelebrate }: GuessGameProps) {
         {mode === 'crop' ? (
           <div className="w-full h-[230px] sm:h-[260px] rounded-[10px] overflow-hidden bg-[#2E261C]">
             <img
-              src={round.image}
+              src={resolveAssetUrl(round.image)}
               alt="بخش بزرگنمایی شده از اثر"
               style={{
                 transform: `scale(${round.crop.scale})`,

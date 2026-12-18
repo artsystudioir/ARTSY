@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ARTISTS, getPortraitObjectPosition } from '../data/artists';
 import { SURREALISM_MOVEMENT, MINIATURE_MOVEMENT } from '../data/movements';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -149,7 +150,7 @@ export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) 
             >
               <div style={{ borderColor: 'var(--ui-card-border)' }} className="p-4 flex items-center gap-3.5 border-b">
                 <img
-                  src={artist.portrait}
+                  src={resolveAssetUrl(artist.portrait)}
                   alt={artist.name}
                   style={{ objectPosition: getPortraitObjectPosition(artist.id), borderColor: 'var(--ui-card-border)' }}
                   className="w-18 h-18 rounded-full object-cover border-2 shrink-0 shadow-xs group-hover:scale-105 transition-transform"

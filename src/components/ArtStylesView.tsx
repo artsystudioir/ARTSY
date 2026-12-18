@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ARTISTS, getPortraitObjectPosition } from '../data/artists';
 import { ART_STYLES, type ArtStyleEntry } from '../data/artStyles';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -324,7 +325,7 @@ function ArtStyleCard({
                   >
                     {linkedArtist ? (
                       <img
-                        src={linkedArtist.portrait}
+                        src={resolveAssetUrl(linkedArtist.portrait)}
                         alt={artistProfile.name}
                         style={{
                           objectPosition: getPortraitObjectPosition(linkedArtist.id),

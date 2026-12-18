@@ -11,6 +11,7 @@ import {
   Trash2,
   Upload
 } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   CURATED_AVATARS,
   getAdminAuthToken,
@@ -248,7 +249,7 @@ export function MusicView({
               className="w-44 h-44 sm:w-52 sm:h-52 rounded-[22px] overflow-hidden border-2 shadow-lg bg-black/10"
             >
               <img
-                src={currentTrack.coverUrl}
+                src={resolveAssetUrl(currentTrack.coverUrl)}
                 alt={currentTrack.title}
                 className="w-full h-full object-cover"
               />
@@ -295,7 +296,7 @@ export function MusicView({
               >
                 <span className="w-5 h-5 rounded-full overflow-hidden shrink-0 border border-black/15 bg-[#FAF6E8] flex items-center justify-center">
                   <img
-                    src={currentTrack.uploaderAvatar}
+                    src={resolveAssetUrl(currentTrack.uploaderAvatar)}
                     alt=""
                     className={
                       currentTrack.isBuiltIn || currentTrack.uploaderAvatar === SITE_LOGO_AVATAR
@@ -438,7 +439,7 @@ export function MusicView({
                       className="w-14 h-14 rounded-xl overflow-hidden border shrink-0 bg-black/10"
                     >
                       <img
-                        src={track.coverUrl}
+                        src={resolveAssetUrl(track.coverUrl)}
                         alt={track.title}
                         className="w-full h-full object-cover"
                       />
@@ -465,7 +466,7 @@ export function MusicView({
                       >
                         <span className="w-4 h-4 rounded-full overflow-hidden border border-black/15 shrink-0 bg-[#FAF6E8] flex items-center justify-center">
                           <img
-                            src={track.uploaderAvatar}
+                            src={resolveAssetUrl(track.uploaderAvatar)}
                             alt=""
                             className={
                               track.isBuiltIn || track.uploaderAvatar === SITE_LOGO_AVATAR
@@ -656,7 +657,7 @@ export function MusicView({
                 className="flex items-center gap-2.5 p-2.5 rounded-xl border text-xs select-none"
               >
                 <img
-                  src={currentUser.avatar}
+                  src={resolveAssetUrl(currentUser.avatar)}
                   alt=""
                   className="w-7 h-7 rounded-full object-cover border border-black/15 shrink-0"
                 />
@@ -736,7 +737,7 @@ export function MusicView({
                 </label>
                 {coverPreview && (
                   <img
-                    src={coverPreview}
+                    src={resolveAssetUrl(coverPreview)}
                     alt="پیش‌نمایش کاور"
                     className="w-11 h-11 rounded-xl object-cover border border-[#C3B693] shrink-0"
                   />

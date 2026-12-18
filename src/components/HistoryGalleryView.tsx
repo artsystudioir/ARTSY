@@ -8,6 +8,7 @@ import {
   BAROQUE_MOVEMENT,
   type ArtMovementInfo
 } from '../data/movements';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
 
@@ -199,7 +200,7 @@ export function HistoryGalleryView({
               >
                 <div className="w-full h-48 overflow-hidden bg-[#D5C9A8]">
                   <img
-                    src={art.image}
+                    src={resolveAssetUrl(art.image)}
                     alt={art.title}
                     style={{ objectPosition: getArtworkCardPosition(art.id) }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

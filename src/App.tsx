@@ -21,6 +21,7 @@ import {
   IMPRESSIONIST_BACKGROUNDS,
   getNextBackgroundIndex
 } from './data/backgrounds';
+import { resolveAssetUrl } from './utils/assetUrl';
 import {
   getAdminAuthToken,
   getCurrentUser,
@@ -443,7 +444,7 @@ export default function App() {
       {/* Shared persistent HTML5 audio element across all views */}
       <audio
         ref={audioRef}
-        src={activeTrack?.audioUrl || undefined}
+        src={activeTrack?.audioUrl ? resolveAssetUrl(activeTrack.audioUrl) : undefined}
         preload="metadata"
         onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration)}
@@ -461,7 +462,7 @@ export default function App() {
         {IMPRESSIONIST_BACKGROUNDS.map((bg, i) => (
           <img
             key={bg.id}
-            src={bg.image}
+            src={resolveAssetUrl(bg.image)}
             alt=""
             className={`absolute inset-0 w-full h-full object-cover scale-[1.05] transition-opacity duration-1000 ease-in-out ${
               i === bgIndex ? 'opacity-100' : 'opacity-0'

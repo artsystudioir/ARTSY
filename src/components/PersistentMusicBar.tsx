@@ -1,4 +1,5 @@
 import { Music, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { SITE_LOGO_AVATAR, formatAudioTime, type MusicTrack } from '../utils/musicStorage';
 
 interface PersistentMusicBarProps {
@@ -59,7 +60,7 @@ export function PersistentMusicBar({
               className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden border shrink-0 shadow-xs bg-black/10"
             >
               <img
-                src={track.coverUrl}
+                src={resolveAssetUrl(track.coverUrl)}
                 alt={track.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
@@ -92,7 +93,7 @@ export function PersistentMusicBar({
           >
             <span className="w-4 h-4 rounded-full overflow-hidden shrink-0 bg-[#FAF6E8] flex items-center justify-center border border-black/10">
               <img
-                src={track.uploaderAvatar}
+                src={resolveAssetUrl(track.uploaderAvatar)}
                 alt=""
                 className={
                   track.isBuiltIn || track.uploaderAvatar === SITE_LOGO_AVATAR
