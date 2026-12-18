@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Lock, Palette, Puzzle, Search } from 'lucide-react';
 import { ARTISTS } from '../data/artists';
+import { ART_STYLES } from '../data/artStyles';
 import { ARTWORKS, FEATURED_IDS, HISTORY_IDS, getArtworkCardPosition } from '../data/artworks';
 import { QUIZ_LEVELS } from '../data/quizzes';
 import { toPersianDigits } from '../utils/gameLogic';
@@ -12,6 +13,7 @@ interface HomeViewProps {
   maxUnlockedQuizLevel: number;
   onSelectArtwork: (artworkId: string) => void;
   onSelectArtist: (artistId: string) => void;
+  onSelectStyle?: (styleId: string) => void;
   onStartQuiz: (level: number) => void;
   onNavigate: (view: AppView) => void;
   isLiked?: (artworkId: string) => boolean;
@@ -19,11 +21,13 @@ interface HomeViewProps {
 }
 
 const HOME_ARTIST_PREVIEW_IDS = ['rubens', 'rembrandt', 'monet', 'kahlo'];
+const HOME_STYLE_PREVIEW_IDS = ['renaissance', 'baroque', 'impressionism', 'surrealism', 'pop_art', 'miniature'];
 
 export function HomeView({
   maxUnlockedQuizLevel,
   onSelectArtwork,
   onSelectArtist,
+  onSelectStyle,
   onStartQuiz,
   onNavigate,
   isLiked = () => false,
@@ -563,6 +567,93 @@ export function HomeView({
               className="inline-flex items-center gap-2 px-6 py-1.5 rounded-full text-xs font-bold transition-colors"
             >
               <span>مشاهده همه {toPersianDigits(ARTISTS.length)} هنرمند</span>
+              <span aria-hidden="true">←</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* =======================================================
+          ART STYLES SECTION (سبک‌های هنری)
+         ======================================================= */}
+      <section aria-labelledby="section-styles-title">
+        <div className="flex items-center justify-between mb-3 px-1">
+          <h2 id="section-styles-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black">
+            سبک‌های هنری
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              onNavigate('styles');
+            }}
+            style={{ color: 'var(--ui-accent)' }}
+            className="text-xs sm:text-sm font-bold flex items-center gap-1 transition-colors"
+          >
+            <span>مشاهده</span>
+            <span aria-hidden="true">←</span>
+          </button>
+        </div>
+
+        <div
+          style={{ backgroundColor: 'var(--art-frame-bg, #DFD9B5)', borderColor: 'var(--art-frame-border, #9D9676)' }}
+          className="border rounded-[22px] p-4 sm:p-5 transition-colors duration-1000"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {HOME_STYLE_PREVIEW_IDS.map((styleId) => {
+              const styleItem = ART_STYLES.find((s) => s.id === styleId) ?? ART_STYLES[0];
+              return (
+                <button
+                  key={styleItem.id}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    if (onSelectStyle) {
+                      onSelectStyle(styleItem.id);
+                    } else {
+                      onNavigate('styles');
+                    }
+                  }}
+                  style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
+                  className="group border rounded-[16px] p-4 text-right flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 hover:shadow-sm transition-all focus:outline-none"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 style={{ color: 'var(--ui-text-color)' }} className="text-base font-black">
+                        {styleItem.name}
+                      </h3>
+                      <span dir="ltr" style={{ color: 'var(--ui-accent)' }} className="text-[11px] font-bold shrink-0">
+                        {styleItem.englishName}
+                      </span>
+                    </div>
+                    <p style={{ color: 'var(--ui-subtext)' }} className="text-xs leading-relaxed line-clamp-2">
+                      {styleItem.tagline}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span style={{ color: 'var(--ui-subtext)' }} className="text-[11px] font-semibold truncate">
+                      {toPersianDigits(styleItem.artists.length)} هنرمند برجسته
+                    </span>
+                    <span style={{ color: 'var(--ui-accent)' }} className="text-[11px] font-extrabold shrink-0">
+                      بررسی سبک ←
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                onNavigate('styles');
+              }}
+              style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
+              className="inline-flex items-center gap-2 px-6 py-1.5 rounded-full text-xs font-bold transition-colors"
+            >
+              <span>مشاهده همه {toPersianDigits(ART_STYLES.length)} سبک هنری</span>
               <span aria-hidden="true">←</span>
             </button>
           </div>

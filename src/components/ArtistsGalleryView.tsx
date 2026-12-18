@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ARTISTS, getPortraitObjectPosition } from '../data/artists';
-import { SURREALISM_MOVEMENT } from '../data/movements';
+import { SURREALISM_MOVEMENT, MINIATURE_MOVEMENT } from '../data/movements';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -10,6 +10,7 @@ interface ArtistsGalleryViewProps {
 
 const MOVEMENT_FILTERS = [
   { id: 'all', label: 'همه هنرمندان' },
+  { id: 'miniature', label: 'نگارگری' },
   { id: 'renaissance', label: 'رنسانس و پیشارنسانس' },
   { id: 'baroque', label: 'باروک' },
   { id: 'romantic_real', label: 'رمانتیسیسم و رئالیسم' },
@@ -21,6 +22,9 @@ type MovementFilterId = (typeof MOVEMENT_FILTERS)[number]['id'];
 
 function matchesMovementFilter(movement: string, filter: MovementFilterId): boolean {
   if (filter === 'all') return true;
+  if (filter === 'miniature') {
+    return movement.includes('نگارگری');
+  }
   if (filter === 'renaissance') {
     return movement.includes('رنسانس');
   }
@@ -102,6 +106,27 @@ export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) 
           </div>
           <p style={{ color: 'var(--ui-subtext)' }} className="text-xs sm:text-sm leading-relaxed">
             {SURREALISM_MOVEMENT.summary}
+          </p>
+        </section>
+      )}
+
+      {filter === 'miniature' && (
+        <section
+          aria-label="معرفی سبک نگارگری ایرانی"
+          style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
+          className="mb-5 border rounded-[22px] p-5 text-right space-y-2.5 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{MINIATURE_MOVEMENT.title}</h2>
+            <span
+              style={{ backgroundColor: 'var(--art-frame-bg)', borderColor: 'var(--art-frame-border)', color: 'var(--ui-accent)' }}
+              className="text-xs font-bold px-3 py-1 rounded-full border"
+            >
+              {MINIATURE_MOVEMENT.era}
+            </span>
+          </div>
+          <p style={{ color: 'var(--ui-subtext)' }} className="text-xs sm:text-sm leading-relaxed">
+            {MINIATURE_MOVEMENT.summary}
           </p>
         </section>
       )}

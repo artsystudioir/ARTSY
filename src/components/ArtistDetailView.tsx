@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { ARTISTS, getNotableWorkCardPosition, type ArtistNotableWork } from '../data/artists';
+import { ARTISTS, getNotableWorkCardPosition, getPortraitObjectPosition, type ArtistNotableWork } from '../data/artists';
 import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
@@ -89,7 +89,8 @@ export function ArtistDetailView({
               <img
                 src={artist.portrait}
                 alt={artist.name}
-                className="w-full h-full object-cover object-top"
+                style={{ objectPosition: getPortraitObjectPosition(artist.id) }}
+                className="w-full h-full object-cover"
               />
             </div>
 
@@ -169,10 +170,10 @@ export function ArtistDetailView({
                       </p>
                     </div>
                     <p className="text-xs text-[#4E4436] leading-relaxed line-clamp-2">
-                      {work.description}
+                      {work.description.split('\n\n')[0]}
                     </p>
                     <div className="text-[11px] font-bold text-[#444D36] pt-1">
-                      {work.artworkId ? 'مطالعه داستان کامل اثر ←' : 'مشاهده جزئیات اثر ←'}
+                      {work.artworkId ? 'مطالعه داستان کامل اثر ←' : 'مطالعه داستان و جزئیات اثر ←'}
                     </div>
                   </div>
                 </button>
@@ -202,7 +203,7 @@ export function ArtistDetailView({
           onClick={() => setPreviewWork(null)}
         >
           <div
-            className="relative w-full max-w-lg bg-[#F5E9C7] border-2 border-[#9D9676] rounded-[24px] overflow-hidden shadow-2xl"
+            className="relative w-full max-w-lg max-h-[88vh] overflow-y-auto bg-[#F5E9C7] border-2 border-[#9D9676] rounded-[24px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -212,7 +213,7 @@ export function ArtistDetailView({
                 setPreviewWork(null);
               }}
               aria-label="بستن پیش‌نمایش اثر"
-              className="absolute top-3 left-3 z-10 p-1.5 rounded-full bg-[#F5E9C7]/90 text-[#3E352B] hover:bg-[#DFD9B5] shadow-xs"
+              className="sticky top-3 float-left ml-3 mt-3 z-10 p-1.5 rounded-full bg-[#F5E9C7]/95 text-[#3E352B] hover:bg-[#DFD9B5] shadow-xs"
             >
               <X className="w-5 h-5" />
             </button>
@@ -222,12 +223,12 @@ export function ArtistDetailView({
                 <img
                   src={previewWork.image}
                   alt={previewWork.title}
-                  className="block max-w-full max-h-[340px] sm:max-h-[380px] w-auto h-auto"
+                  className="block max-w-full max-h-[320px] sm:max-h-[360px] w-auto h-auto"
                 />
               </div>
             </div>
 
-            <div className="p-5 text-right space-y-2.5">
+            <div className="p-5 sm:p-6 text-right space-y-2.5">
               <h3 id="work-preview-title" className="text-xl font-black text-[#3E352B]">
                 {previewWork.title}
               </h3>
@@ -237,9 +238,11 @@ export function ArtistDetailView({
               <p className="text-xs font-semibold text-[#5E5242]" dir="ltr">
                 {previewWork.museum}
               </p>
-              <p className="text-sm text-[#3E352B] leading-relaxed pt-1">
-                {previewWork.description}
-              </p>
+              <div className="space-y-2.5 pt-1 text-sm text-[#3E352B] leading-[1.85] text-justify">
+                {previewWork.description.split('\n\n').map((para, pIdx) => (
+                  <p key={pIdx}>{para}</p>
+                ))}
+              </div>
             </div>
           </div>
         </div>

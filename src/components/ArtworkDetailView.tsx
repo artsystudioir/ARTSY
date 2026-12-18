@@ -1,9 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { getPortraitObjectPosition } from '../data/artists';
 import { ARTWORKS } from '../data/artworks';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
+
+const THUMB_BOX_ASPECT = 1.5;
+
+function getCenteredCropTransform(
+  posX: number,
+  posY: number,
+  scale: number,
+  coverX = 1,
+  coverY = 1
+) {
+  const maxTx = Math.max(0, 50 - 50 / (scale * coverX));
+  const maxTy = Math.max(0, 50 - 50 / (scale * coverY));
+  const tx = Math.max(-maxTx, Math.min(maxTx, 50 - posX));
+  const ty = Math.max(-maxTy, Math.min(maxTy, 50 - posY));
+  return {
+    transformOrigin: '50% 50%',
+    transform: `scale(${scale}) translate(${tx}%, ${ty}%)`
+  };
+}
 
 interface ArtworkDetailViewProps {
   artworkId: string;
@@ -32,6 +51,17 @@ export function ArtworkDetailView({
   );
   const art = ARTWORKS[idx];
   const [activeCrop, setActiveCrop] = useState<number | null>(null);
+  const [imgAspect, setImgAspect] = useState<number>(1.33);
+  const heroContainerRef = useRef<HTMLDivElement>(null);
+  const heroImgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    setActiveCrop(null);
+    const imgEl = heroImgRef.current;
+    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+      setImgAspect(imgEl.naturalWidth / imgEl.naturalHeight);
+    }
+  }, [art.id]);
 
   const handlePrev = () => {
     soundEngine.playTap();
@@ -48,6 +78,9 @@ export function ArtworkDetailView({
   };
 
   const selectedCropData = activeCrop !== null ? art.crops[activeCrop] : null;
+  const isWideForThumb = imgAspect >= THUMB_BOX_ASPECT;
+  const thumbCoverX = isWideForThumb ? imgAspect / THUMB_BOX_ASPECT : 1;
+  const thumbCoverY = isWideForThumb ? 1 : THUMB_BOX_ASPECT / imgAspect;
 
   const handleDownloadArtwork = async () => {
     soundEngine.playTap();
@@ -88,7 +121,7 @@ export function ArtworkDetailView({
         className="border rounded-[26px] overflow-hidden shadow-sm backdrop-blur-[2px] transition-colors duration-1000"
       >
         {/* Top Hero Image & Navigation Arrows (matching page_explain_art_bbaf7106.jpg) */}
-        <div className="p-5 sm:p-8 pb-6 bg-[#EFE3C2]/40">
+        <div ref={heroContainerRef} className="p-5 sm:p-8 pb-6 bg-[#EFE3C2]/40">
           <div className="flex items-center justify-between gap-2 sm:gap-5">
             <button
               type="button"
@@ -111,14 +144,22 @@ export function ArtworkDetailView({
                   className="absolute top-3 right-3 z-20"
                 />
                 <img
+                  ref={heroImgRef}
                   src={art.image}
                   alt={art.title}
+                  onLoad={(e) => {
+                    const { naturalWidth, naturalHeight } = e.currentTarget;
+                    if (naturalWidth > 0 && naturalHeight > 0) {
+                      setImgAspect(naturalWidth / naturalHeight);
+                    }
+                  }}
                   style={
                     selectedCropData
-                      ? {
-                          transform: `scale(${selectedCropData.scale})`,
-                          transformOrigin: `${selectedCropData.posX}% ${selectedCropData.posY}%`
-                        }
+                      ? getCenteredCropTransform(
+                          selectedCropData.posX,
+                          selectedCropData.posY,
+                          selectedCropData.scale
+                        )
                       : undefined
                   }
                   className="block max-w-full max-h-[340px] sm:max-h-[430px] w-auto h-auto transition-transform duration-500 ease-out"
@@ -242,13 +283,23 @@ export function ArtworkDetailView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {art.crops.map((crop, cIdx) => {
               const isSelected = activeCrop === cIdx;
+              const thumbScale = isWideForThumb
+                ? crop.scale
+                : Math.max(1.25, crop.scale / Math.sqrt(thumbCoverY));
               return (
                 <button
                   key={crop.title}
                   type="button"
                   onClick={() => {
                     soundEngine.playTap();
-                    setActiveCrop(isSelected ? null : cIdx);
+                    const nextCrop = isSelected ? null : cIdx;
+                    setActiveCrop(nextCrop);
+                    if (nextCrop !== null) {
+                      heroContainerRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'nearest'
+                      });
+                    }
                   }}
                   className={`group rounded-[12px] overflow-hidden border-2 text-right transition-all ${
                     isSelected
@@ -256,16 +307,20 @@ export function ArtworkDetailView({
                       : 'border-[#D9CEB2] hover:border-[#9D9676]'
                   }`}
                 >
-                  <div className="w-full h-[155px] overflow-hidden bg-[#D5C9A8]">
+                  <div className="w-full aspect-[3/2] overflow-hidden bg-[#D5C9A8] flex items-center justify-center">
                     <img
                       src={art.image}
                       alt={crop.title}
-                      style={{
-                        objectPosition: `${crop.posX}% ${crop.posY}%`,
-                        transform: `scale(${crop.scale})`,
-                        transformOrigin: `${crop.posX}% ${crop.posY}%`
-                      }}
-                      className="w-full h-full object-cover group-hover:brightness-105 transition-all"
+                      style={getCenteredCropTransform(
+                        crop.posX,
+                        crop.posY,
+                        thumbScale,
+                        thumbCoverX,
+                        thumbCoverY
+                      )}
+                      className={`${
+                        isWideForThumb ? 'h-full w-auto' : 'w-full h-auto'
+                      } max-w-none shrink-0 group-hover:brightness-105 transition-all`}
                     />
                   </div>
                   <div className="px-3 py-2 bg-[#E5DAB9] text-xs font-bold text-[#3E352B]">

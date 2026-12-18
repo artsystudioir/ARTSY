@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArtistDetailView } from './components/ArtistDetailView';
 import { ArtistsGalleryView } from './components/ArtistsGalleryView';
+import { ArtStylesView } from './components/ArtStylesView';
 import { ArtworkDetailView } from './components/ArtworkDetailView';
 import { AuthModal } from './components/AuthModal';
 import { CelebrationOverlay } from './components/CelebrationOverlay';
@@ -61,6 +62,7 @@ export default function App() {
   const [view, setView] = useState<AppView>('home');
   const [selectedArtworkId, setSelectedArtworkId] = useState<string>('starry_night');
   const [selectedArtistId, setSelectedArtistId] = useState<string>('van_gogh');
+  const [selectedStyleId, setSelectedStyleId] = useState<string>('renaissance');
   const [activeQuizLevel, setActiveQuizLevel] = useState<number>(1);
   const [maxUnlockedQuizLevel, setMaxUnlockedQuizLevel] = useState<number>(1);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -223,6 +225,11 @@ export default function App() {
   const handleSelectArtist = (artistId: string) => {
     setSelectedArtistId(artistId);
     navigateTo('artist');
+  };
+
+  const handleSelectStyle = (styleId: string) => {
+    setSelectedStyleId(styleId);
+    navigateTo('styles');
   };
 
   const handleStartQuiz = (level: number) => {
@@ -502,6 +509,7 @@ export default function App() {
               maxUnlockedQuizLevel={maxUnlockedQuizLevel}
               onSelectArtwork={handleSelectArtwork}
               onSelectArtist={handleSelectArtist}
+              onSelectStyle={handleSelectStyle}
               onStartQuiz={handleStartQuiz}
               onNavigate={navigateTo}
               isLiked={checkIsLiked}
@@ -532,6 +540,13 @@ export default function App() {
 
           {view === 'artists' && (
             <ArtistsGalleryView onSelectArtist={handleSelectArtist} />
+          )}
+
+          {view === 'styles' && (
+            <ArtStylesView
+              initialStyleId={selectedStyleId}
+              onSelectArtist={handleSelectArtist}
+            />
           )}
 
           {view === 'artist' && (

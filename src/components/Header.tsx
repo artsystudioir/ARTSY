@@ -12,6 +12,7 @@ export type AppView =
   | 'history'
   | 'artists'
   | 'artist'
+  | 'styles'
   | 'quiz'
   | 'jigsaw'
   | 'guess'
@@ -160,6 +161,7 @@ export function Header({
           currentView === 'history' ||
           currentView === 'artists' ||
           currentView === 'artist' ||
+          currentView === 'styles' ||
           currentView === 'music') && (
           <button
             type="button"
@@ -323,6 +325,7 @@ export function Header({
                 ]
               : []),
             { label: 'تاریخ هنر (گالری آثار)', action: () => onNavigate('history') },
+            { label: 'سبک‌های هنری', action: () => onNavigate('styles') },
             { label: 'هنرمندان (زندگی‌نامه و آثار)', action: () => onNavigate('artists') },
             { label: 'آزمون‌های هنری', action: () => onNavigate('quiz') },
             { label: 'بازی جورچین', action: () => onNavigate('jigsaw') },
