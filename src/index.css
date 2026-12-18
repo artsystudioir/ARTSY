@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Vazirmatn", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Fredoka", "Vazirmatn", sans-serif;
+  --font-heading-en: "Courgette", "Cormorant Garamond", Georgia, cursive;
   --color-parchment: #F5E9C7;
   --color-parchment-card: #DFD9B5;
   --color-parchment-soft: #DDD1B4;
@@ -29,6 +30,14 @@
     scroll-behavior: smooth;
   }
 
+  html[dir="ltr"] {
+    direction: ltr;
+  }
+
+  html[dir="rtl"] {
+    direction: rtl;
+  }
+
   body {
     margin: 0;
     background-color: #F5E9C7;
@@ -42,6 +51,29 @@
     font-family: inherit;
     cursor: var(--cursor-brush);
   }
+}
+
+/* Expressive cursive-inspired headings for English (EN) while preserving original Vazirmatn headings for Persian (FA) */
+html[lang="en"] h1,
+html[lang="en"] h2,
+html[lang="en"] h3,
+html[lang="en"] .font-heading {
+  font-family: var(--font-heading-en);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0.015em;
+}
+
+html[lang="en"] h1 {
+  line-height: 1.28;
+}
+
+html[lang="en"] h2 {
+  line-height: 1.32;
+}
+
+html[lang="en"] h3 {
+  line-height: 1.38;
 }
 
 button:not(:disabled),

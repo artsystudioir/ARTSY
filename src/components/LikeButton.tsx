@@ -1,6 +1,7 @@
 import { Heart } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { UI_COPY, formatNumber } from '../i18n/ui';
 import { soundEngine } from '../utils/soundEngine';
-import { toPersianDigits } from '../utils/gameLogic';
 
 interface LikeButtonProps {
   artworkId: string;
@@ -23,6 +24,9 @@ export function LikeButton({
   variant = 'floating',
   className = ''
 }: LikeButtonProps) {
+  const { lang } = useLanguage();
+  const copy = UI_COPY[lang].like;
+
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
@@ -30,9 +34,7 @@ export function LikeButton({
     onToggleLike(artworkId);
   };
 
-  const label = isLiked
-    ? `حذف ${artworkTitle ? `«${artworkTitle}»` : 'اثر'} از علاقه‌مندی‌ها`
-    : `افزودن ${artworkTitle ? `«${artworkTitle}»` : 'اثر'} به علاقه‌مندی‌ها`;
+  const label = isLiked ? copy.removeAria(artworkTitle) : copy.addAria(artworkTitle);
 
   if (variant === 'pill') {
     return (
@@ -54,14 +56,14 @@ export function LikeButton({
           }`}
           strokeWidth={2.4}
         />
-        <span>{isLiked ? 'پسندیده شد' : 'علاقه‌مندی'}</span>
+        <span>{isLiked ? copy.liked : copy.like}</span>
         {likeCount !== undefined && showCount && (
           <span
             className={`tabular-nums font-bold text-xs px-2 py-0.5 rounded-full ${
               isLiked ? 'bg-black/25 text-white' : 'bg-black/10 text-current'
             }`}
           >
-            {toPersianDigits(likeCount)}
+            {formatNumber(likeCount, lang)}
           </span>
         )}
       </button>
@@ -110,10 +112,9 @@ export function LikeButton({
       />
       {likeCount !== undefined && showCount && (
         <span className="text-[11px] font-bold tabular-nums pl-1 pr-0.5 text-white">
-          {toPersianDigits(likeCount)}
+          {formatNumber(likeCount, lang)}
         </span>
       )}
     </button>
   );
 }
-

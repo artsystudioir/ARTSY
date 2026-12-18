@@ -65,6 +65,42 @@ export const DEFAULT_MUSIC_TRACKS: MusicTrack[] = [
     uploaderAvatar: SITE_LOGO_AVATAR,
     isBuiltIn: true,
     createdAt: '2026-12-01T08:00:00.000Z'
+  },
+  {
+    id: 'builtin_renaissance_lute',
+    title: 'آوای عود در باغ فلورانس',
+    artist: 'تکنوازی عود و زهی آرت‌زی',
+    coverUrl: '/assets/artworks/birth_of_venus.jpg',
+    audioUrl: '/assets/music/renaissance_lute.wav',
+    uploaderName: SITE_UPLOADER_NAME,
+    uploaderAvatar: SITE_LOGO_AVATAR,
+    isBuiltIn: true,
+    duration: 40,
+    createdAt: '2026-12-18T10:00:00.000Z'
+  },
+  {
+    id: 'builtin_herat_dawn',
+    title: 'سحرگاه نگارخانه هرات',
+    artist: 'هم‌نوازی سنتی آرت‌زی',
+    coverUrl: '/assets/works/behzad_yusuf.jpg',
+    audioUrl: '/assets/music/herat_dawn.wav',
+    uploaderName: SITE_UPLOADER_NAME,
+    uploaderAvatar: SITE_LOGO_AVATAR,
+    isBuiltIn: true,
+    duration: 40,
+    createdAt: '2026-12-18T09:00:00.000Z'
+  },
+  {
+    id: 'builtin_paris_waltz',
+    title: 'غروب بارانی پاریس',
+    artist: 'پیانوی بی‌کلام آرت‌زی',
+    coverUrl: '/assets/style_works/renoir_moulin.jpg',
+    audioUrl: '/assets/music/paris_waltz.wav',
+    uploaderName: SITE_UPLOADER_NAME,
+    uploaderAvatar: SITE_LOGO_AVATAR,
+    isBuiltIn: true,
+    duration: 40,
+    createdAt: '2026-12-18T08:00:00.000Z'
   }
 ];
 

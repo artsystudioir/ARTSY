@@ -1,6 +1,9 @@
 import { Music, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeMusicTrack } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY, formatAudioTimeLocalized } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
-import { SITE_LOGO_AVATAR, formatAudioTime, type MusicTrack } from '../utils/musicStorage';
+import { SITE_LOGO_AVATAR, type MusicTrack } from '../utils/musicStorage';
 
 interface PersistentMusicBarProps {
   track: MusicTrack;
@@ -27,6 +30,10 @@ export function PersistentMusicBar({
   onOpenMusicView,
   onCloseBar
 }: PersistentMusicBarProps) {
+  const { lang } = useLanguage();
+  const copy = UI_COPY[lang].music;
+  const displayTrack = localizeMusicTrack(track, lang);
+
   const safeDuration =
     Number.isFinite(duration) && duration > 0
       ? duration
@@ -38,7 +45,7 @@ export function PersistentMusicBar({
   return (
     <div
       role="region"
-      aria-label="پخش‌کننده ثابت موسیقی"
+      aria-label={copy.stickyBarAria}
       data-testid="persistent-music-bar"
       style={{
         backgroundColor: 'var(--art-frame-bg, rgba(234, 224, 193, 0.94))',
@@ -52,16 +59,16 @@ export function PersistentMusicBar({
           <button
             type="button"
             onClick={onOpenMusicView}
-            aria-label={`باز کردن بخش موزیک برای ${track.title}`}
-            className="flex items-center gap-2.5 min-w-0 text-right group focus:outline-none"
+            aria-label={copy.openMusicAria(displayTrack.title)}
+            className="flex items-center gap-2.5 min-w-0 text-start group focus:outline-none"
           >
             <div
               style={{ borderColor: 'var(--ui-card-border, #C3B693)' }}
               className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden border shrink-0 shadow-xs bg-black/10"
             >
               <img
-                src={resolveAssetUrl(track.coverUrl)}
-                alt={track.title}
+                src={resolveAssetUrl(displayTrack.coverUrl)}
+                alt={displayTrack.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
               />
             </div>
@@ -70,20 +77,20 @@ export function PersistentMusicBar({
                 style={{ color: 'var(--ui-text-color, #3E352B)' }}
                 className="text-xs sm:text-sm font-black truncate"
               >
-                {track.title}
+                {displayTrack.title}
               </div>
               <div
                 style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
                 className="text-[11px] font-semibold truncate"
               >
-                {track.artist}
+                {displayTrack.artist}
               </div>
             </div>
           </button>
 
           {/* Static uploader attribution only (non-clickable, no profile link) */}
           <div
-            aria-label={`آپلود شده توسط ${track.uploaderName}`}
+            aria-label={copy.uploadedByAria(displayTrack.uploaderName)}
             style={{
               backgroundColor: 'var(--ui-card-bg, #DFD9B5)',
               borderColor: 'var(--ui-card-border, #C3B693)',
@@ -93,30 +100,30 @@ export function PersistentMusicBar({
           >
             <span className="w-4 h-4 rounded-full overflow-hidden shrink-0 bg-[#FAF6E8] flex items-center justify-center border border-black/10">
               <img
-                src={resolveAssetUrl(track.uploaderAvatar)}
+                src={resolveAssetUrl(displayTrack.uploaderAvatar)}
                 alt=""
                 className={
-                  track.isBuiltIn || track.uploaderAvatar === SITE_LOGO_AVATAR
+                  displayTrack.isBuiltIn || displayTrack.uploaderAvatar === SITE_LOGO_AVATAR
                     ? 'w-[190%] max-w-none translate-y-[2%]'
                     : 'w-full h-full object-cover'
                 }
               />
             </span>
             <span>
-              {track.uploadedByAdmin && !track.isBuiltIn
-                ? 'آپلود شده توسط ادمین'
-                : track.uploaderName}
+              {displayTrack.uploadedByAdmin && !displayTrack.isBuiltIn
+                ? copy.uploadedByAdmin
+                : displayTrack.uploaderName}
             </span>
           </div>
         </div>
 
-        {/* Center/Left in RTL: Progress slider on sm+ */}
+        {/* Center/Left: Progress slider on sm+ */}
         <div className="hidden sm:flex items-center gap-2 flex-1 max-w-[260px]">
           <span
             style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
-            className="text-[11px] font-bold tabular-nums w-9 text-left shrink-0"
+            className="text-[11px] font-bold tabular-nums w-9 text-end shrink-0"
           >
-            {formatAudioTime(currentTime)}
+            {formatAudioTimeLocalized(currentTime, lang)}
           </span>
           <input
             type="range"
@@ -126,14 +133,14 @@ export function PersistentMusicBar({
             value={safeDuration > 0 ? Math.min(currentTime, safeDuration) : 0}
             disabled={safeDuration === 0}
             onChange={(e) => onSeek(Number(e.target.value))}
-            aria-label="پیشرفت پخش ترانه"
+            aria-label={copy.seekMiniAria}
             className="w-full accent-[var(--ui-accent)] h-1.5 cursor-pointer"
           />
           <span
             style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
-            className="text-[11px] font-bold tabular-nums w-9 text-right shrink-0"
+            className="text-[11px] font-bold tabular-nums w-9 text-start shrink-0"
           >
-            {formatAudioTime(safeDuration)}
+            {formatAudioTimeLocalized(safeDuration, lang)}
           </span>
         </div>
 
@@ -142,7 +149,7 @@ export function PersistentMusicBar({
           <button
             type="button"
             onClick={onPrev}
-            aria-label="قطعه قبلی"
+            aria-label={copy.prevTrackAria}
             style={{ color: 'var(--ui-text-color, #3E352B)' }}
             className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
@@ -152,7 +159,7 @@ export function PersistentMusicBar({
           <button
             type="button"
             onClick={onTogglePlay}
-            aria-label={isPlaying ? 'توقف پخش' : 'پخش'}
+            aria-label={isPlaying ? copy.pauseAria : copy.playAria}
             style={{
               backgroundColor: 'var(--ui-btn-bg, #444D36)',
               color: 'var(--ui-btn-text, #FAF8F0)'
@@ -169,7 +176,7 @@ export function PersistentMusicBar({
           <button
             type="button"
             onClick={onNext}
-            aria-label="قطعه بعدی"
+            aria-label={copy.nextTrackAria}
             style={{ color: 'var(--ui-text-color, #3E352B)' }}
             className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
@@ -182,7 +189,7 @@ export function PersistentMusicBar({
           <button
             type="button"
             onClick={onOpenMusicView}
-            aria-label="بخش موزیک"
+            aria-label={copy.musicSectionAria}
             style={{ color: 'var(--ui-accent, #7D938B)' }}
             className="p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
@@ -191,7 +198,7 @@ export function PersistentMusicBar({
           <button
             type="button"
             onClick={onCloseBar}
-            aria-label="بستن نوار پخش"
+            aria-label={copy.closeBarAria}
             style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
             className="p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >

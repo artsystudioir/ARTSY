@@ -1,25 +1,28 @@
 import { useState } from 'react';
 import { ARTISTS, getPortraitObjectPosition } from '../data/artists';
 import { SURREALISM_MOVEMENT, MINIATURE_MOVEMENT } from '../data/movements';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtist } from '../i18n/data/artistsEn';
+import { localizeMovement } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY, formatNumber } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
-import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
 interface ArtistsGalleryViewProps {
   onSelectArtist: (artistId: string) => void;
 }
 
-const MOVEMENT_FILTERS = [
-  { id: 'all', label: 'همه هنرمندان' },
-  { id: 'miniature', label: 'نگارگری' },
-  { id: 'renaissance', label: 'رنسانس و پیشارنسانس' },
-  { id: 'baroque', label: 'باروک' },
-  { id: 'romantic_real', label: 'رمانتیسیسم و رئالیسم' },
-  { id: 'modern', label: 'امپرسیونیسم و مدرن' },
-  { id: 'surrealism', label: 'سوررئالیسم' }
+const MOVEMENT_FILTER_IDS = [
+  'all',
+  'miniature',
+  'renaissance',
+  'baroque',
+  'romantic_real',
+  'modern',
+  'surrealism'
 ] as const;
 
-type MovementFilterId = (typeof MOVEMENT_FILTERS)[number]['id'];
+type MovementFilterId = (typeof MOVEMENT_FILTER_IDS)[number];
 
 function matchesMovementFilter(movement: string, filter: MovementFilterId): boolean {
   if (filter === 'all') return true;
@@ -44,6 +47,10 @@ function matchesMovementFilter(movement: string, filter: MovementFilterId): bool
     movement.includes('مدرن') ||
     movement.includes('کوبیسم') ||
     movement.includes('فوویسم') ||
+    movement.includes('فوتوریسم') ||
+    movement.includes('دادائیسم') ||
+    movement.includes('پاپ‌آرت') ||
+    movement.includes('مینیمالیسم') ||
     movement.includes('سوررئالیسم') ||
     movement.includes('آرت نوو') ||
     movement.includes('اوکی‌یوئه')
@@ -51,40 +58,48 @@ function matchesMovementFilter(movement: string, filter: MovementFilterId): bool
 }
 
 export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) {
+  const { lang } = useLanguage();
+  const copy = UI_COPY[lang].artistsGallery;
+
   const [filter, setFilter] = useState<MovementFilterId>('all');
 
-  const filteredArtists = ARTISTS.filter((a) => matchesMovementFilter(a.movement, filter));
+  const filteredArtists = ARTISTS
+    .filter((a) => matchesMovementFilter(a.movement, filter))
+    .map((a) => localizeArtist(a, lang));
+
+  const surrealismMov = localizeMovement(SURREALISM_MOVEMENT, lang);
+  const miniatureMov = localizeMovement(MINIATURE_MOVEMENT, lang);
 
   return (
     <div className="max-w-[960px] mx-auto px-4 pt-4 pb-10">
       <div className="mb-6 text-center">
-        <h1 className="text-3xl font-black text-[#3E352B]">هنرمندان</h1>
+        <h1 className="text-3xl font-black text-[#3E352B]">{copy.title}</h1>
         <p className="text-sm text-[#6C5F4E] mt-1">
-          آشنایی با زندگی‌نامه، سبک هنری و شاهکارهای {toPersianDigits(ARTISTS.length)} هنرمند ماندگار تاریخ هنر
+          {copy.subtitle(formatNumber(ARTISTS.length, lang))}
         </p>
 
         <div
           className="flex flex-wrap items-center justify-center gap-2 mt-4"
           role="tablist"
-          aria-label="فیلتر سبک هنری هنرمندان"
+          aria-label={copy.filterAria}
         >
-          {MOVEMENT_FILTERS.map((item) => (
+          {MOVEMENT_FILTER_IDS.map((filterId) => (
             <button
-              key={item.id}
+              key={filterId}
               type="button"
               role="tab"
-              aria-selected={filter === item.id}
+              aria-selected={filter === filterId}
               onClick={() => {
                 soundEngine.playTap();
-                setFilter(item.id);
+                setFilter(filterId);
               }}
               className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                filter === item.id
+                filter === filterId
                   ? 'bg-[var(--ui-btn-bg)] text-[var(--ui-btn-text)] border-[var(--ui-btn-bg)]'
                   : 'bg-[var(--ui-card-bg)] text-[var(--ui-text-color)] border-[var(--ui-card-border)] hover:opacity-90'
               }`}
             >
-              {item.label}
+              {copy.filters[filterId]}
             </button>
           ))}
         </div>
@@ -92,42 +107,42 @@ export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) 
 
       {filter === 'surrealism' && (
         <section
-          aria-label="معرفی سبک سوررئالیسم"
+          aria-label={copy.surrealismAria}
           style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
-          className="mb-5 border rounded-[22px] p-5 text-right space-y-2.5 shadow-xs"
+          className="mb-5 border rounded-[22px] p-5 text-start space-y-2.5 shadow-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{SURREALISM_MOVEMENT.title}</h2>
+            <h2 style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{surrealismMov.title}</h2>
             <span
               style={{ backgroundColor: 'var(--art-frame-bg)', borderColor: 'var(--art-frame-border)', color: 'var(--ui-accent)' }}
               className="text-xs font-bold px-3 py-1 rounded-full border"
             >
-              {SURREALISM_MOVEMENT.era}
+              {surrealismMov.era}
             </span>
           </div>
           <p style={{ color: 'var(--ui-subtext)' }} className="text-xs sm:text-sm leading-relaxed">
-            {SURREALISM_MOVEMENT.summary}
+            {surrealismMov.summary}
           </p>
         </section>
       )}
 
       {filter === 'miniature' && (
         <section
-          aria-label="معرفی سبک نگارگری ایرانی"
+          aria-label={copy.miniatureAria}
           style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
-          className="mb-5 border rounded-[22px] p-5 text-right space-y-2.5 shadow-xs"
+          className="mb-5 border rounded-[22px] p-5 text-start space-y-2.5 shadow-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{MINIATURE_MOVEMENT.title}</h2>
+            <h2 style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{miniatureMov.title}</h2>
             <span
               style={{ backgroundColor: 'var(--art-frame-bg)', borderColor: 'var(--art-frame-border)', color: 'var(--ui-accent)' }}
               className="text-xs font-bold px-3 py-1 rounded-full border"
             >
-              {MINIATURE_MOVEMENT.era}
+              {miniatureMov.era}
             </span>
           </div>
           <p style={{ color: 'var(--ui-subtext)' }} className="text-xs sm:text-sm leading-relaxed">
-            {MINIATURE_MOVEMENT.summary}
+            {miniatureMov.summary}
           </p>
         </section>
       )}
@@ -146,8 +161,25 @@ export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) 
                 onSelectArtist(artist.id);
               }}
               style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
-              className="group border rounded-[18px] overflow-hidden text-right flex flex-col hover:-translate-y-1 hover:shadow-md transition-all"
+              className="group border rounded-[18px] overflow-hidden text-start flex flex-col hover:-translate-y-1 hover:shadow-md transition-all"
             >
+              <div
+                style={{
+                  backgroundColor: 'var(--art-frame-bg)',
+                  borderColor: 'var(--ui-card-border)',
+                  color: 'var(--ui-accent)'
+                }}
+                className="w-full px-4 py-1.5 border-b text-[11px] font-extrabold flex items-center justify-between gap-2"
+              >
+                <span className="truncate">{artist.movement}</span>
+                <span
+                  style={{ color: 'var(--ui-subtext)' }}
+                  className="text-[10px] font-semibold shrink-0"
+                >
+                  {artist.origin}
+                </span>
+              </div>
+
               <div style={{ borderColor: 'var(--ui-card-border)' }} className="p-4 flex items-center gap-3.5 border-b">
                 <img
                   src={resolveAssetUrl(artist.portrait)}
@@ -159,9 +191,11 @@ export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) 
                   <h2 style={{ color: 'var(--ui-text-color)' }} className="text-base font-black truncate">
                     {artist.name}
                   </h2>
-                  <p style={{ color: 'var(--ui-subtext)' }} className="text-[11px] font-semibold truncate" dir="ltr">
-                    {artist.englishName}
-                  </p>
+                  {lang === 'fa' && (
+                    <p style={{ color: 'var(--ui-subtext)' }} className="text-[11px] font-semibold truncate" dir="ltr">
+                      {artist.englishName}
+                    </p>
+                  )}
                   <p style={{ color: 'var(--ui-subtext)' }} className="text-xs font-bold mt-0.5 tabular-nums">
                     {artist.lifespan}
                   </p>
@@ -181,7 +215,7 @@ export function ArtistsGalleryView({ onSelectArtist }: ArtistsGalleryViewProps) 
                     {artist.movement}
                   </span>
                   <span style={{ color: 'var(--ui-accent)' }} className="text-[11px] font-extrabold shrink-0">
-                    {toPersianDigits(artist.works.length)} اثر برجسته ←
+                    {copy.worksCount(formatNumber(artist.works.length, lang))}
                   </span>
                 </div>
               </div>

@@ -11,6 +11,14 @@ import {
   Trash2,
   Upload
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeMusicTrack } from '../i18n/data/gamesAndMovementsEn';
+import {
+  UI_COPY,
+  formatAudioTimeLocalized,
+  formatNumber,
+  translateMusicError
+} from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   CURATED_AVATARS,
@@ -25,7 +33,6 @@ import {
   DEFAULT_TRACK_COVER,
   SITE_LOGO_AVATAR,
   canDeleteMusicTrack,
-  formatAudioTime,
   persistUploadedAudioSource,
   prepareCoverArtDataUrl,
   readAudioFileDuration,
@@ -68,6 +75,10 @@ export function MusicView({
   onAddTrack,
   onDeleteTrack
 }: MusicViewProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].music;
+  const displayCurrentTrack = localizeMusicTrack(currentTrack, lang);
+
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
   const [guestUploaderName, setGuestUploaderName] = useState('');
@@ -75,7 +86,7 @@ export function MusicView({
   const [audioDurationSec, setAudioDurationSec] = useState<number | null>(null);
   const [coverPreview, setCoverPreview] = useState<string>('');
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [addedTrackTitle, setAddedTrackTitle] = useState('');
   const [uploading, setUploading] = useState(false);
   const [pendingDeleteTrackId, setPendingDeleteTrackId] = useState<string | null>(null);
   const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
@@ -93,7 +104,7 @@ export function MusicView({
 
   const handleAudioChange = async (file: File | null) => {
     setError('');
-    setSuccessMsg('');
+    setAddedTrackTitle('');
     setAudioDurationSec(null);
     if (!file) {
       setAudioFile(null);
@@ -139,7 +150,7 @@ export function MusicView({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    setSuccessMsg('');
+    setAddedTrackTitle('');
 
     const cleanTitle = sanitizeInput(title, 80);
     const cleanArtist = sanitizeInput(artist, 80);
@@ -165,7 +176,8 @@ export function MusicView({
       const uploaderName = currentUser
         ? currentUser.displayName
         : sanitizeInput(guestUploaderName, 40) || 'مهمان آرت‌زی';
-      const uploaderAvatar = currentUser?.avatar || CURATED_AVATARS[1]?.url || DEFAULT_GUEST_UPLOADER_AVATAR;
+      const uploaderAvatar =
+        currentUser?.avatar || CURATED_AVATARS[1]?.url || DEFAULT_GUEST_UPLOADER_AVATAR;
 
       const createdTrack: MusicTrack = {
         id: trackId,
@@ -207,7 +219,7 @@ export function MusicView({
       setCoverPreview('');
       if (audioInputRef.current) audioInputRef.current.value = '';
       if (coverInputRef.current) coverInputRef.current.value = '';
-      setSuccessMsg(`قطعه «${createdTrack.title}» با موفقیت اضافه شد و آماده پخش است.`);
+      setAddedTrackTitle(createdTrack.title);
     } catch {
       setError('افزودن فایل صوتی با خطا روبه‌رو شد. لطفاً دوباره تلاش کنید.');
     } finally {
@@ -222,19 +234,19 @@ export function MusicView({
           style={{ color: 'var(--ui-text-color, #3E352B)' }}
           className="text-3xl font-black"
         >
-          موزیک و ترانه‌ها
+          {copy.pageTitle}
         </h1>
         <p
           style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
           className="text-sm mt-1"
         >
-          پخش موسیقی در فضای آتلیه آرت‌زی و افزودن ترانه‌های دلخواه شما برای شنیدن حین گشت‌وگذار در سایت.
+          {copy.pageSubtitle}
         </p>
       </div>
 
       {/* Main Active Player Showcase Card */}
       <section
-        aria-label="پخش‌کننده اصلی موسیقی"
+        aria-label={copy.mainPlayerAria}
         style={{
           backgroundColor: 'var(--art-frame-bg, #DFD9B5)',
           borderColor: 'var(--art-frame-border, #9D9676)'
@@ -249,8 +261,8 @@ export function MusicView({
               className="w-44 h-44 sm:w-52 sm:h-52 rounded-[22px] overflow-hidden border-2 shadow-lg bg-black/10"
             >
               <img
-                src={resolveAssetUrl(currentTrack.coverUrl)}
-                alt={currentTrack.title}
+                src={resolveAssetUrl(displayCurrentTrack.coverUrl)}
+                alt={displayCurrentTrack.title}
                 className="w-full h-full object-cover"
               />
             </div>
@@ -260,33 +272,35 @@ export function MusicView({
                 backgroundColor: 'var(--ui-btn-bg, #444D36)',
                 color: 'var(--ui-btn-text, #FAF8F0)'
               }}
-              className="absolute -bottom-2 -left-2 w-10 h-10 rounded-full flex items-center justify-center shadow-md border-2 border-[#FAF8F0]"
+              className={`absolute -bottom-2 ${
+                isRtl ? '-left-2' : '-right-2'
+              } w-10 h-10 rounded-full flex items-center justify-center shadow-md border-2 border-[#FAF8F0]`}
             >
               <Disc3 className={`w-5 h-5 ${isPlaying ? 'animate-spin' : ''}`} />
             </span>
           </div>
 
           {/* Track Metadata, Static Uploader Info & Controls */}
-          <div className="flex-1 w-full text-center md:text-right space-y-3.5">
+          <div className="flex-1 w-full text-center md:text-start space-y-3.5">
             <div>
               <h2
                 style={{ color: 'var(--ui-text-color, #3E352B)' }}
                 className="text-2xl font-black"
               >
-                {currentTrack.title}
+                {displayCurrentTrack.title}
               </h2>
               <p
                 style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
                 className="text-sm font-bold mt-1"
               >
-                {currentTrack.artist}
+                {displayCurrentTrack.artist}
               </p>
             </div>
 
             {/* Static Uploader Attribution (Non-clickable, no profile navigation or chat) */}
             <div className="flex items-center justify-center md:justify-start">
               <div
-                aria-label={`آپلود شده توسط ${currentTrack.uploaderName}`}
+                aria-label={copy.uploadedByAria(displayCurrentTrack.uploaderName)}
                 style={{
                   backgroundColor: 'var(--ui-card-bg, #EAE0C1)',
                   borderColor: 'var(--ui-card-border, #C3B693)',
@@ -296,22 +310,23 @@ export function MusicView({
               >
                 <span className="w-5 h-5 rounded-full overflow-hidden shrink-0 border border-black/15 bg-[#FAF6E8] flex items-center justify-center">
                   <img
-                    src={resolveAssetUrl(currentTrack.uploaderAvatar)}
+                    src={resolveAssetUrl(displayCurrentTrack.uploaderAvatar)}
                     alt=""
                     className={
-                      currentTrack.isBuiltIn || currentTrack.uploaderAvatar === SITE_LOGO_AVATAR
+                      displayCurrentTrack.isBuiltIn ||
+                      displayCurrentTrack.uploaderAvatar === SITE_LOGO_AVATAR
                         ? 'w-[190%] max-w-none translate-y-[2%]'
                         : 'w-full h-full object-cover'
                     }
                   />
                 </span>
                 <span style={{ color: 'var(--ui-subtext, #6C5F4E)' }}>
-                  {currentTrack.uploadedByAdmin && !currentTrack.isBuiltIn
-                    ? 'آپلود شده توسط ادمین'
-                    : 'آپلود شده توسط:'}
+                  {displayCurrentTrack.uploadedByAdmin && !displayCurrentTrack.isBuiltIn
+                    ? copy.uploadedByAdmin
+                    : copy.uploadedByLabel}
                 </span>
-                {!(currentTrack.uploadedByAdmin && !currentTrack.isBuiltIn) && (
-                  <span>{currentTrack.uploaderName}</span>
+                {!(displayCurrentTrack.uploadedByAdmin && !displayCurrentTrack.isBuiltIn) && (
+                  <span>{displayCurrentTrack.uploaderName}</span>
                 )}
               </div>
             </div>
@@ -326,15 +341,15 @@ export function MusicView({
                 value={safeDuration > 0 ? Math.min(currentTime, safeDuration) : 0}
                 disabled={safeDuration === 0}
                 onChange={(e) => onSeek(Number(e.target.value))}
-                aria-label="نوار زمان پخش موسیقی"
+                aria-label={copy.seekMainAria}
                 className="w-full accent-[var(--ui-accent)] h-2 cursor-pointer"
               />
               <div
                 style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
                 className="flex items-center justify-between text-xs font-bold tabular-nums"
               >
-                <span>{formatAudioTime(currentTime)}</span>
-                <span>{formatAudioTime(safeDuration)}</span>
+                <span>{formatAudioTimeLocalized(currentTime, lang)}</span>
+                <span>{formatAudioTimeLocalized(safeDuration, lang)}</span>
               </div>
             </div>
 
@@ -343,7 +358,7 @@ export function MusicView({
               <button
                 type="button"
                 onClick={onPrev}
-                aria-label="قطعه قبلی"
+                aria-label={copy.prevTrackAria}
                 style={{
                   backgroundColor: 'var(--ui-card-bg, #EAE0C1)',
                   borderColor: 'var(--ui-card-border, #C3B693)',
@@ -357,7 +372,7 @@ export function MusicView({
               <button
                 type="button"
                 onClick={onTogglePlay}
-                aria-label={isPlaying ? 'توقف پخش' : 'پخش'}
+                aria-label={isPlaying ? copy.pauseAria : copy.playAria}
                 style={{
                   backgroundColor: 'var(--ui-btn-bg, #444D36)',
                   color: 'var(--ui-btn-text, #FAF8F0)'
@@ -374,7 +389,7 @@ export function MusicView({
               <button
                 type="button"
                 onClick={onNext}
-                aria-label="قطعه بعدی"
+                aria-label={copy.nextTrackAria}
                 style={{
                   backgroundColor: 'var(--ui-card-bg, #EAE0C1)',
                   borderColor: 'var(--ui-card-border, #C3B693)',
@@ -392,7 +407,7 @@ export function MusicView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Track List */}
         <section
-          aria-label="فهرست ترانه‌ها"
+          aria-label={copy.trackListAria}
           style={{
             backgroundColor: 'var(--art-frame-bg, #DFD9B5)',
             borderColor: 'var(--art-frame-border, #9D9676)'
@@ -405,18 +420,19 @@ export function MusicView({
               className="text-lg font-black flex items-center gap-2"
             >
               <Music className="w-5 h-5" style={{ color: 'var(--ui-accent)' }} />
-              <span>فهرست ترانه‌ها</span>
+              <span>{copy.trackListHeading}</span>
             </h2>
             <span
               style={{ color: 'var(--ui-subtext, #6C5F4E)' }}
               className="text-xs font-bold"
             >
-              {tracks.length} قطعه
+              {copy.trackCount(formatNumber(tracks.length, lang))}
             </span>
           </div>
 
           <div className="space-y-2.5">
-            {tracks.map((track) => {
+            {tracks.map((rawTrack) => {
+              const track = localizeMusicTrack(rawTrack, lang);
               const isCurrent = track.id === currentTrack.id;
               const isThisPlaying = isCurrent && isPlaying;
               return (
@@ -445,7 +461,7 @@ export function MusicView({
                       />
                     </div>
 
-                    <div className="min-w-0 flex-1 text-right space-y-1">
+                    <div className="min-w-0 flex-1 text-start space-y-1">
                       <h3
                         style={{ color: 'var(--ui-text-color, #3E352B)' }}
                         className="text-sm font-black truncate"
@@ -477,8 +493,8 @@ export function MusicView({
                         </span>
                         <span>
                           {track.uploadedByAdmin && !track.isBuiltIn
-                            ? 'آپلود شده توسط ادمین'
-                            : `آپلودکننده: ${track.uploaderName}`}
+                            ? copy.uploadedByAdmin
+                            : copy.uploaderShort(track.uploaderName)}
                         </span>
                       </div>
                     </div>
@@ -495,7 +511,9 @@ export function MusicView({
                         }
                       }}
                       aria-label={
-                        isThisPlaying ? `توقف ${track.title}` : `پخش ${track.title}`
+                        isThisPlaying
+                          ? copy.pauseTrackAria(track.title)
+                          : copy.playTrackAria(track.title)
                       }
                       style={{
                         backgroundColor: 'var(--ui-btn-bg, #444D36)',
@@ -510,7 +528,7 @@ export function MusicView({
                       )}
                     </button>
 
-                    {canDeleteMusicTrack(track, isAdmin(currentUser)) && (
+                    {canDeleteMusicTrack(rawTrack, isAdmin(currentUser)) && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -521,7 +539,7 @@ export function MusicView({
                             setAdminConfirmError('');
                           }
                         }}
-                        aria-label={`حذف ${track.title}`}
+                        aria-label={copy.deleteTrackAria(track.title)}
                         style={{
                           color: 'var(--ui-subtext, #6C5F4E)',
                           borderColor: 'var(--ui-card-border, #C3B693)'
@@ -553,17 +571,15 @@ export function MusicView({
                   setAdminConfirmPassword('');
                 }
               }}
-              className="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2 text-xs text-right"
+              className="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2 text-xs text-start"
             >
-              <div className="font-bold text-amber-950">
-                برای تأیید حذف از فهرست اشتراکی، رمز عبور ادمین را وارد کنید:
-              </div>
+              <div className="font-bold text-amber-950">{copy.deleteConfirmPrompt}</div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="password"
                   value={adminConfirmPassword}
                   onChange={(e) => setAdminConfirmPassword(e.target.value)}
-                  placeholder="رمز عبور ادمین"
+                  placeholder={copy.adminPasswordPlaceholder}
                   required
                   className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-[#3E352B]"
                 />
@@ -571,7 +587,7 @@ export function MusicView({
                   type="submit"
                   className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
                 >
-                  تأیید حذف
+                  {copy.confirmDelete}
                 </button>
                 <button
                   type="button"
@@ -582,11 +598,13 @@ export function MusicView({
                   }}
                   className="px-2.5 py-1.5 rounded-lg bg-black/10 text-[#3E352B] font-bold"
                 >
-                  انصراف
+                  {copy.cancel}
                 </button>
               </div>
               {adminConfirmError && (
-                <div className="text-rose-700 font-bold">{adminConfirmError}</div>
+                <div className="text-rose-700 font-bold">
+                  {translateMusicError(adminConfirmError, lang)}
+                </div>
               )}
             </form>
           )}
@@ -594,7 +612,7 @@ export function MusicView({
 
         {/* Upload / Add Track Form */}
         <section
-          aria-label="افزودن ترانه جدید"
+          aria-label={copy.uploadHeading}
           style={{
             backgroundColor: 'var(--ui-card-bg, #EAE0C1)',
             borderColor: 'var(--ui-card-border, #9D9676)'
@@ -607,25 +625,25 @@ export function MusicView({
               style={{ color: 'var(--ui-text-color, #3E352B)' }}
               className="text-lg font-black"
             >
-              افزودن ترانه جدید
+              {copy.uploadHeading}
             </h2>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5 text-right">
+          <form onSubmit={handleSubmit} className="space-y-3.5 text-start">
             <div>
               <label
                 htmlFor="music-title-input"
                 style={{ color: 'var(--ui-text-color, #3E352B)' }}
                 className="block text-xs font-bold mb-1"
               >
-                عنوان ترانه *
+                {copy.titleLabel}
               </label>
               <input
                 id="music-title-input"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثلاً: مهتاب در پاریس"
+                placeholder={copy.titlePlaceholder}
                 className="w-full h-10 px-3.5 rounded-xl bg-[#FAF6E8] border border-[#C3B693] text-sm text-[#3E352B] focus:outline-none focus:border-[#444D36]"
               />
             </div>
@@ -636,14 +654,14 @@ export function MusicView({
                 style={{ color: 'var(--ui-text-color, #3E352B)' }}
                 className="block text-xs font-bold mb-1"
               >
-                نام خواننده یا هنرمند *
+                {copy.artistLabel}
               </label>
               <input
                 id="music-artist-input"
                 type="text"
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
-                placeholder="مثلاً: کلود دبوسی"
+                placeholder={copy.artistPlaceholder}
                 className="w-full h-10 px-3.5 rounded-xl bg-[#FAF6E8] border border-[#C3B693] text-sm text-[#3E352B] focus:outline-none focus:border-[#444D36]"
               />
             </div>
@@ -663,10 +681,10 @@ export function MusicView({
                 />
                 <div>
                   <div style={{ color: 'var(--ui-subtext, #6C5F4E)' }} className="text-[11px]">
-                    نام آپلودکننده روی ترانه:
+                    {copy.uploaderDisplayLabel}
                   </div>
                   <div style={{ color: 'var(--ui-text-color, #3E352B)' }} className="font-bold">
-                    {isAdmin(currentUser) ? 'آپلود شده توسط ادمین' : currentUser.displayName}
+                    {isAdmin(currentUser) ? copy.uploadedByAdmin : currentUser.displayName}
                   </div>
                 </div>
               </div>
@@ -677,14 +695,14 @@ export function MusicView({
                   style={{ color: 'var(--ui-text-color, #3E352B)' }}
                   className="block text-xs font-bold mb-1"
                 >
-                  نام آپلودکننده (اختیاری)
+                  {copy.uploaderOptionalLabel}
                 </label>
                 <input
                   id="music-uploader-input"
                   type="text"
                   value={guestUploaderName}
                   onChange={(e) => setGuestUploaderName(e.target.value)}
-                  placeholder="مثلاً: ماهنی (پیش‌فرض: مهمان آرت‌زی)"
+                  placeholder={copy.uploaderPlaceholder}
                   className="w-full h-10 px-3.5 rounded-xl bg-[#FAF6E8] border border-[#C3B693] text-sm text-[#3E352B] focus:outline-none focus:border-[#444D36]"
                 />
               </div>
@@ -696,14 +714,14 @@ export function MusicView({
                 style={{ color: 'var(--ui-text-color, #3E352B)' }}
                 className="block text-xs font-bold mb-1"
               >
-                فایل صوتی (MP3, WAV, OGG, M4A — تا ۵ دقیقه) *
+                {copy.audioFileLabel}
               </label>
               <label
                 htmlFor="music-audio-file"
                 className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAF6E8] border border-dashed border-[#9D9676] text-xs font-semibold text-[#4E4436] cursor-pointer hover:bg-[#FFF9E8] transition-colors"
               >
                 <span className="truncate">
-                  {audioFile ? audioFile.name : 'انتخاب فایل صوتی از دستگاه...'}
+                  {audioFile ? audioFile.name : copy.chooseAudio}
                 </span>
                 <Upload className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent)' }} />
               </label>
@@ -723,7 +741,7 @@ export function MusicView({
                 style={{ color: 'var(--ui-text-color, #3E352B)' }}
                 className="block text-xs font-bold mb-1"
               >
-                تصویر کاور (اختیاری)
+                {copy.coverLabel}
               </label>
               <div className="flex items-center gap-3">
                 <label
@@ -731,14 +749,14 @@ export function MusicView({
                   className="flex-1 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAF6E8] border border-dashed border-[#9D9676] text-xs font-semibold text-[#4E4436] cursor-pointer hover:bg-[#FFF9E8] transition-colors"
                 >
                   <span className="truncate">
-                    {coverPreview ? 'تغییر تصویر کاور' : 'انتخاب تصویر کاور...'}
+                    {coverPreview ? copy.changeCover : copy.chooseCover}
                   </span>
                   <ImagePlus className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent)' }} />
                 </label>
                 {coverPreview && (
                   <img
                     src={resolveAssetUrl(coverPreview)}
-                    alt="پیش‌نمایش کاور"
+                    alt={copy.coverPreviewAlt}
                     className="w-11 h-11 rounded-xl object-cover border border-[#C3B693] shrink-0"
                   />
                 )}
@@ -758,16 +776,16 @@ export function MusicView({
                 role="alert"
                 className="text-xs font-bold text-[#9C2B2B] bg-[#FDECEC] border border-[#E5B8B8] rounded-xl px-3 py-2"
               >
-                {error}
+                {translateMusicError(error, lang)}
               </div>
             )}
 
-            {successMsg && (
+            {addedTrackTitle && (
               <div
                 role="status"
                 className="text-xs font-bold text-[#2D5A36] bg-[#EAF6EC] border border-[#B7DFBF] rounded-xl px-3 py-2"
               >
-                {successMsg}
+                {copy.successAdded(addedTrackTitle)}
               </div>
             )}
 
@@ -780,7 +798,7 @@ export function MusicView({
               }}
               className="w-full py-2.5 rounded-full text-sm font-bold shadow-sm hover:opacity-95 disabled:opacity-60 transition-opacity"
             >
-              {uploading ? 'در حال ذخیره‌سازی...' : 'افزودن ترانه به پخش‌کننده'}
+              {uploading ? copy.saving : copy.submitTrack}
             </button>
           </form>
         </section>

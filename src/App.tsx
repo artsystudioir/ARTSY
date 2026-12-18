@@ -36,6 +36,7 @@ import {
   recordCompletedQuiz,
   type PublicUser
 } from './utils/auth';
+import { QUIZ_LEVELS } from './data/quizzes';
 import { unlockNextQuizLevel } from './utils/gameLogic';
 import {
   DEFAULT_MUSIC_TRACKS,
@@ -274,7 +275,9 @@ export default function App() {
     if (passed) {
       soundEngine.playCelebration();
       setCelebrationKey((k) => k + 1);
-      setMaxUnlockedQuizLevel((prev) => unlockNextQuizLevel(prev, completedLevel, true));
+      setMaxUnlockedQuizLevel((prev) =>
+        unlockNextQuizLevel(prev, completedLevel, true, QUIZ_LEVELS.length)
+      );
     } else {
       soundEngine.playWrong();
     }

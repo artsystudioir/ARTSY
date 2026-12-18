@@ -11,6 +11,9 @@ import {
   Undo2
 } from 'lucide-react';
 import { COLORING_TEMPLATES } from '../data/coloringTemplates';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeColoringTemplate } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -32,8 +35,11 @@ const PALETTE_SWATCHES = [
 ];
 
 export function ColoringGame() {
+  const { lang } = useLanguage();
+  const copy = UI_COPY[lang].coloring;
+
   const [templateIdx, setTemplateIdx] = useState(0);
-  const template = COLORING_TEMPLATES[templateIdx];
+  const template = localizeColoringTemplate(COLORING_TEMPLATES[templateIdx], lang);
 
   const [tool, setTool] = useState<ToolMode>('fill');
   const [activeColor, setActiveColor] = useState('#0D6EBD');
@@ -399,32 +405,35 @@ export function ColoringGame() {
       {/* Template Switcher Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-2xl font-black text-[#3E352B]">دست به قلم شو!</h1>
+          <h1 className="text-2xl font-black text-[#3E352B]">{copy.title}</h1>
           <p className="text-xs text-[#6C5F4E]">
-            {template.title} · {template.artist} (روی هر بخش کلیک کنید تا رنگ شود یا با قلم‌مو نقاشی کنید)
+            {copy.subtitle(template.title, template.artist)}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="انتخاب طرح خطی نقاشی">
-          {COLORING_TEMPLATES.map((tpl, idx) => (
-            <button
-              key={tpl.id}
-              type="button"
-              role="tab"
-              aria-selected={idx === templateIdx}
-              onClick={() => {
-                soundEngine.playTap();
-                setTemplateIdx(idx);
-              }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                idx === templateIdx
-                  ? 'bg-[#444D36] text-[#F5E9C7] border-[#444D36]'
-                  : 'bg-[#DED2B4] text-[#4D4438] border-[#A89B7C] hover:bg-[#D2C3A0]'
-              }`}
-            >
-              {tpl.title}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={copy.templateTabAria}>
+          {COLORING_TEMPLATES.map((rawTpl, idx) => {
+            const tpl = localizeColoringTemplate(rawTpl, lang);
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                role="tab"
+                aria-selected={idx === templateIdx}
+                onClick={() => {
+                  soundEngine.playTap();
+                  setTemplateIdx(idx);
+                }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                  idx === templateIdx
+                    ? 'bg-[#444D36] text-[#F5E9C7] border-[#444D36]'
+                    : 'bg-[#DED2B4] text-[#4D4438] border-[#A89B7C] hover:bg-[#D2C3A0]'
+                }`}
+              >
+                {tpl.title}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -474,7 +483,7 @@ export function ColoringGame() {
             setTool('fill');
             setPaletteOpen((v) => !v);
           }}
-          aria-label="سطل رنگ و پرکردن بخش‌ها"
+          aria-label={copy.toolFillAria}
           aria-pressed={tool === 'fill'}
           className={`w-14 h-14 rounded-xl flex items-center justify-center transition-all ${
             tool === 'fill'
@@ -491,7 +500,7 @@ export function ColoringGame() {
             soundEngine.playTap();
             setTool('eraser');
           }}
-          aria-label="پاک‌کن"
+          aria-label={copy.toolEraserAria}
           aria-pressed={tool === 'eraser'}
           className={`w-14 h-14 rounded-xl flex items-center justify-center transition-all ${
             tool === 'eraser'
@@ -508,7 +517,7 @@ export function ColoringGame() {
             soundEngine.playTap();
             setTool('spray');
           }}
-          aria-label="اسپری رنگ"
+          aria-label={copy.toolSprayAria}
           aria-pressed={tool === 'spray'}
           className={`w-14 h-14 rounded-xl flex items-center justify-center transition-all ${
             tool === 'spray'
@@ -525,7 +534,7 @@ export function ColoringGame() {
             soundEngine.playTap();
             setTool('brush');
           }}
-          aria-label="قلم‌مو"
+          aria-label={copy.toolBrushAria}
           aria-pressed={tool === 'brush'}
           className={`w-14 h-14 rounded-xl flex items-center justify-center transition-all ${
             tool === 'brush'
@@ -543,7 +552,7 @@ export function ColoringGame() {
             type="color"
             value={activeColor}
             onChange={(e) => setActiveColor(e.target.value)}
-            aria-label="انتخابگر رنگ دلخواه"
+            aria-label={copy.colorInputAria}
             className="sr-only"
           />
           <button
@@ -554,7 +563,7 @@ export function ColoringGame() {
               setPaletteOpen((v) => !v);
             }}
             onDoubleClick={() => colorPickerInputRef.current?.click()}
-            aria-label="رنگ انتخاب‌شده"
+            aria-label={copy.activeSwatchAria}
             style={{ backgroundColor: activeColor }}
             className="w-12 h-12 rounded-[12px] border-[2.5px] border-[#5E4A35] shadow-xs hover:scale-105 transition-transform"
           />
@@ -566,7 +575,7 @@ export function ColoringGame() {
             soundEngine.playTap();
             setTool('eyedropper');
           }}
-          aria-label="قطره‌چکان"
+          aria-label={copy.toolEyedropperAria}
           aria-pressed={tool === 'eyedropper'}
           className={`w-14 h-14 rounded-xl flex items-center justify-center transition-all ${
             tool === 'eyedropper'
@@ -581,7 +590,7 @@ export function ColoringGame() {
           type="button"
           onClick={handleUndo}
           disabled={!canUndo}
-          aria-label="بازگشت"
+          aria-label={copy.undoAria}
           className="w-14 h-14 rounded-xl flex items-center justify-center text-[#5E4A35] hover:bg-[#E7DCB9] disabled:opacity-35 disabled:cursor-not-allowed transition-all"
         >
           <Undo2 className="w-9 h-9" strokeWidth={1.8} />
@@ -591,7 +600,7 @@ export function ColoringGame() {
           type="button"
           onClick={handleRedo}
           disabled={!canRedo}
-          aria-label="پیشروی"
+          aria-label={copy.redoAria}
           className="w-14 h-14 rounded-xl flex items-center justify-center text-[#5E4A35] hover:bg-[#E7DCB9] disabled:opacity-35 disabled:cursor-not-allowed transition-all"
         >
           <Redo2 className="w-9 h-9" strokeWidth={1.8} />
@@ -609,7 +618,7 @@ export function ColoringGame() {
             <button
               key={hex}
               type="button"
-              aria-label={`انتخاب رنگ ${hex}`}
+              aria-label={copy.pickColorAria(hex)}
               onClick={() => {
                 soundEngine.playTap();
                 setActiveColor(hex);
@@ -628,7 +637,7 @@ export function ColoringGame() {
             onClick={() => colorPickerInputRef.current?.click()}
             className="px-3 py-1 rounded-full bg-[#D9CEB2] border border-[#9D9676] text-xs font-bold text-[#3E352B] hover:bg-[#CDC0A0]"
           >
-            رنگ دلخواه
+            {copy.customColorBtn}
           </button>
         </div>
       </div>
@@ -641,7 +650,7 @@ export function ColoringGame() {
           className="px-5 py-2 rounded-full bg-[#DED2B4] border border-[#A89B7C] text-xs font-extrabold text-[#4D4438] hover:bg-[#D2C3A0] flex items-center gap-1.5"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>پاک کردن بوم</span>
+          <span>{copy.clearCanvas}</span>
         </button>
 
         <button
@@ -650,7 +659,7 @@ export function ColoringGame() {
           className="px-5 py-2 rounded-full bg-[#444D36] text-[#F5E9C7] text-xs font-extrabold hover:bg-[#323A27] flex items-center gap-1.5"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>ذخیره نقاشی</span>
+          <span>{copy.savePainting}</span>
         </button>
       </div>
     </div>

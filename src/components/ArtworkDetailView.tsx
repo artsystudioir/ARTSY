@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { getPortraitObjectPosition } from '../data/artists';
 import { ARTWORKS } from '../data/artworks';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtwork } from '../i18n/data/artworksEn';
+import { UI_COPY } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
@@ -46,11 +49,14 @@ export function ArtworkDetailView({
   isArchived = false,
   onToggleArchive = () => {}
 }: ArtworkDetailViewProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].detail;
+
   const idx = Math.max(
     0,
     ARTWORKS.findIndex((a) => a.id === artworkId)
   );
-  const art = ARTWORKS[idx];
+  const art = localizeArtwork(ARTWORKS[idx], lang);
   const [activeCrop, setActiveCrop] = useState<number | null>(null);
   const [imgAspect, setImgAspect] = useState<number>(1.33);
   const heroContainerRef = useRef<HTMLDivElement>(null);
@@ -129,10 +135,14 @@ export function ArtworkDetailView({
             <button
               type="button"
               onClick={handlePrev}
-              aria-label="اثر قبلی"
+              aria-label={copy.prevArtAria}
               className="p-2 rounded-full text-[#4D4438] hover:bg-[#DFD9B5] transition-colors shrink-0"
             >
-              <ChevronRight className="w-8 h-8" strokeWidth={2.6} />
+              {isRtl ? (
+                <ChevronRight className="w-8 h-8" strokeWidth={2.6} />
+              ) : (
+                <ChevronLeft className="w-8 h-8" strokeWidth={2.6} />
+              )}
             </button>
 
             <div className="flex-1 flex items-center justify-center min-w-0">
@@ -174,9 +184,11 @@ export function ArtworkDetailView({
                       soundEngine.playTap();
                       setActiveCrop(null);
                     }}
-                    className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-[#3E352B]/85 text-[#F5E9C7] text-xs font-bold hover:bg-[#3E352B]"
+                    className={`absolute bottom-3 ${
+                      isRtl ? 'left-3' : 'right-3'
+                    } px-3 py-1 rounded-full bg-[#3E352B]/85 text-[#F5E9C7] text-xs font-bold hover:bg-[#3E352B]`}
                   >
-                    نمایش کامل تابلو ✕
+                    {copy.showFullPainting}
                   </button>
                 )}
               </div>
@@ -185,10 +197,14 @@ export function ArtworkDetailView({
             <button
               type="button"
               onClick={handleNext}
-              aria-label="اثر بعدی"
+              aria-label={copy.nextArtAria}
               className="p-2 rounded-full text-[#4D4438] hover:bg-[#DFD9B5] transition-colors shrink-0"
             >
-              <ChevronLeft className="w-8 h-8" strokeWidth={2.6} />
+              {isRtl ? (
+                <ChevronLeft className="w-8 h-8" strokeWidth={2.6} />
+              ) : (
+                <ChevronRight className="w-8 h-8" strokeWidth={2.6} />
+              )}
             </button>
           </div>
 
@@ -223,7 +239,11 @@ export function ArtworkDetailView({
               <button
                 type="button"
                 onClick={handleToggleArchive}
-                aria-label={isArchived ? `حذف ${art.title} از آرشیو` : `افزودن ${art.title} به آرشیو`}
+                aria-label={
+                  isArchived
+                    ? copy.removeArchiveAria(art.title)
+                    : copy.addArchiveAria(art.title)
+                }
                 aria-pressed={isArchived}
                 style={{
                   backgroundColor: isArchived ? 'var(--ui-accent, #444D36)' : 'var(--ui-card-bg, #DFD9B5)',
@@ -236,13 +256,13 @@ export function ArtworkDetailView({
                   className={`w-4 h-4 ${isArchived ? 'fill-white text-white' : 'text-current'}`}
                   strokeWidth={2.2}
                 />
-                <span>{isArchived ? 'در آرشیو شما' : 'افزودن به آرشیو'}</span>
+                <span>{isArchived ? copy.inArchive : copy.addToArchive}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadArtwork}
-                aria-label={`دانلود اثر ${art.title}`}
+                aria-label={copy.downloadAria(art.title)}
                 style={{
                   backgroundColor: 'var(--ui-card-bg, #DFD9B5)',
                   borderColor: 'var(--ui-card-border, #C3B693)',
@@ -251,7 +271,7 @@ export function ArtworkDetailView({
                 className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold border transition-all duration-200 hover:scale-[1.03] active:scale-95 shadow-xs"
               >
                 <Download className="w-4 h-4" strokeWidth={2.2} />
-                <span>دانلود اثر</span>
+                <span>{copy.downloadLabel}</span>
               </button>
 
               <span className="px-4 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]">
@@ -270,7 +290,7 @@ export function ArtworkDetailView({
         {/* Hairline Divider */}
         <div className="border-t border-[#C4B793]" />
 
-        {/* Curated Persian Historical Narrative */}
+        {/* Curated Historical Narrative */}
         <div className="p-6 sm:px-10 sm:py-7 bg-[#F5E9C7]/85 space-y-3 text-sm sm:text-[15px] leading-[1.9] text-[#3E352B] text-justify">
           {art.paragraphs.map((para, pIdx) => (
             <p key={pIdx}>{para}</p>
@@ -282,7 +302,7 @@ export function ArtworkDetailView({
 
         {/* A Closer Look (نگاهی دقیق‌تر) - 3 genuine zoomed regions */}
         <div className="p-6 sm:px-10 sm:py-7 bg-[#EFE3C2]/70">
-          <h2 className="text-xl font-black text-[#3E352B] mb-4">نگاهی دقیق‌تر</h2>
+          <h2 className="text-xl font-black text-[#3E352B] mb-4">{copy.closerLookHeading}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {art.crops.map((crop, cIdx) => {
               const isSelected = activeCrop === cIdx;
@@ -291,7 +311,7 @@ export function ArtworkDetailView({
                 : Math.max(1.25, crop.scale / Math.sqrt(thumbCoverY));
               return (
                 <button
-                  key={crop.title}
+                  key={`${art.id}-crop-${cIdx}`}
                   type="button"
                   onClick={() => {
                     soundEngine.playTap();
@@ -304,7 +324,7 @@ export function ArtworkDetailView({
                       });
                     }
                   }}
-                  className={`group rounded-[12px] overflow-hidden border-2 text-right transition-all ${
+                  className={`group rounded-[12px] overflow-hidden border-2 text-start transition-all ${
                     isSelected
                       ? 'border-[#444D36] ring-2 ring-[#444D36]/30'
                       : 'border-[#D9CEB2] hover:border-[#9D9676]'
@@ -342,8 +362,8 @@ export function ArtworkDetailView({
             soundEngine.playTap();
             onSelectArtist(art.artistId);
           }}
-          aria-label={`مشاهده پروفایل ${art.artist}`}
-          className="w-full text-right bg-[#CFC4A3] hover:bg-[#C6BA96] border-t border-[#B9AD8A] px-6 sm:px-10 py-4 flex items-center gap-4 transition-colors group"
+          aria-label={copy.viewProfileAria(art.artist)}
+          className="w-full text-start bg-[#CFC4A3] hover:bg-[#C6BA96] border-t border-[#B9AD8A] px-6 sm:px-10 py-4 flex items-center gap-4 transition-colors group"
         >
           <img
             src={resolveAssetUrl(art.artistAvatar)}
@@ -357,7 +377,7 @@ export function ArtworkDetailView({
                 {art.artist}
               </h3>
               <span className="text-xs font-extrabold text-[#444D36] shrink-0">
-                پروفایل و آثار ←
+                {copy.profileAndWorks}
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#4E4436] leading-relaxed">{art.artistBio}</p>

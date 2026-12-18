@@ -8,6 +8,10 @@ import {
   BAROQUE_MOVEMENT,
   type ArtMovementInfo
 } from '../data/movements';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtwork } from '../i18n/data/artworksEn';
+import { localizeMovement } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
@@ -18,16 +22,16 @@ interface HistoryGalleryViewProps {
   onToggleLike?: (artworkId: string) => void;
 }
 
-const HISTORY_STYLE_FILTERS = [
-  { id: 'all', label: 'همه آثار' },
-  { id: 'renaissance', label: 'رنسانس' },
-  { id: 'baroque_classic', label: 'باروک و نئوکلاسیسیسم' },
-  { id: 'impressionism', label: 'امپرسیونیسم' },
-  { id: 'modern_art', label: 'هنر مدرن' },
-  { id: 'surrealism', label: 'سبک سوررئالیسم' }
+const HISTORY_STYLE_FILTER_IDS = [
+  'all',
+  'renaissance',
+  'baroque_classic',
+  'impressionism',
+  'modern_art',
+  'surrealism'
 ] as const;
 
-type HistoryStyleFilterId = (typeof HISTORY_STYLE_FILTERS)[number]['id'];
+type HistoryStyleFilterId = (typeof HISTORY_STYLE_FILTER_IDS)[number];
 
 function matchesHistoryStyle(movement: string, filter: HistoryStyleFilterId): boolean {
   if (filter === 'all') return true;
@@ -68,41 +72,49 @@ export function HistoryGalleryView({
   isLiked = () => false,
   onToggleLike = () => {}
 }: HistoryGalleryViewProps) {
+  const { lang } = useLanguage();
+  const copy = UI_COPY[lang].history;
+
   const [filter, setFilter] = useState<HistoryStyleFilterId>('all');
 
-  const visibleArtworks = ARTWORKS.filter((art) => matchesHistoryStyle(art.movement, filter));
-  const activeMovementInfo = MOVEMENTS_MAP[filter];
+  // Filter using base Persian movement strings first, then localize for display
+  const visibleArtworks = ARTWORKS
+    .filter((art) => matchesHistoryStyle(art.movement, filter))
+    .map((art) => localizeArtwork(art, lang));
+
+  const rawActiveMovementInfo = MOVEMENTS_MAP[filter];
+  const activeMovementInfo = rawActiveMovementInfo
+    ? localizeMovement(rawActiveMovementInfo, lang)
+    : undefined;
 
   return (
     <div className="max-w-[960px] mx-auto px-4 pt-4 pb-10">
       <div className="mb-6 text-center">
-        <h1 className="text-3xl font-black text-[#3E352B]">تاریخ هنر و سبک‌های نقاشی</h1>
-        <p className="text-sm text-[#6C5F4E] mt-1">
-          مجموعه‌ای از ماندگارترین شاهکارهای نقاشی جهان و آشنایی با مکاتب بزرگ هنری تاریخ.
-        </p>
+        <h1 className="text-3xl font-black text-[#3E352B]">{copy.title}</h1>
+        <p className="text-sm text-[#6C5F4E] mt-1">{copy.subtitle}</p>
 
         <div
           className="flex flex-wrap items-center justify-center gap-2 mt-4"
           role="tablist"
-          aria-label="فیلتر سبک‌های تاریخ هنر"
+          aria-label={copy.filterAria}
         >
-          {HISTORY_STYLE_FILTERS.map((item) => (
+          {HISTORY_STYLE_FILTER_IDS.map((filterId) => (
             <button
-              key={item.id}
+              key={filterId}
               type="button"
               role="tab"
-              aria-selected={filter === item.id}
+              aria-selected={filter === filterId}
               onClick={() => {
                 soundEngine.playTap();
-                setFilter(item.id);
+                setFilter(filterId);
               }}
               className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                filter === item.id
+                filter === filterId
                   ? 'bg-[var(--ui-btn-bg)] text-[var(--ui-btn-text)] border-[var(--ui-btn-bg)]'
                   : 'bg-[#DFD9B5] text-[#4D4438] border-[#A89B7C] hover:bg-[#D2C3A0]'
               }`}
             >
-              {item.label}
+              {copy.filters[filterId]}
             </button>
           ))}
         </div>
@@ -110,40 +122,49 @@ export function HistoryGalleryView({
 
       {filter === 'all' && (
         <div className="space-y-3 mb-6">
-          {[MODERN_ART_MOVEMENT, IMPRESSIONISM_MOVEMENT, RENAISSANCE_MOVEMENT, BAROQUE_MOVEMENT, SURREALISM_MOVEMENT].map((mov) => (
-            <div
-              key={mov.id}
-              className="bg-[#EAE0C1] border border-[#9D9676] rounded-[22px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
-            >
-              <div className="text-right space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-black text-[#3E352B]">{mov.title}</h2>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#DFD9B5] border border-[#C3B693] text-[#444D36]">
-                    {mov.era}
-                  </span>
-                </div>
-                <p className="text-xs text-[#4E4436] leading-relaxed">{mov.summary}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playTap();
-                  setFilter((mov.id === 'baroque' ? 'baroque_classic' : mov.id) as HistoryStyleFilterId);
-                }}
-                style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
-                className="px-4 py-2 rounded-full text-xs font-bold transition-colors shrink-0"
+          {[
+            MODERN_ART_MOVEMENT,
+            IMPRESSIONISM_MOVEMENT,
+            RENAISSANCE_MOVEMENT,
+            BAROQUE_MOVEMENT,
+            SURREALISM_MOVEMENT
+          ].map((baseMov) => {
+            const mov = localizeMovement(baseMov, lang);
+            return (
+              <div
+                key={mov.id}
+                className="bg-[#EAE0C1] border border-[#9D9676] rounded-[22px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
               >
-                آشنایی با سبک و آثار {mov.englishTitle} ←
-              </button>
-            </div>
-          ))}
+                <div className="text-start space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-black text-[#3E352B]">{mov.title}</h2>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#DFD9B5] border border-[#C3B693] text-[#444D36]">
+                      {mov.era}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#4E4436] leading-relaxed">{mov.summary}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTap();
+                    setFilter((mov.id === 'baroque' ? 'baroque_classic' : mov.id) as HistoryStyleFilterId);
+                  }}
+                  style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
+                  className="px-4 py-2 rounded-full text-xs font-bold transition-colors shrink-0"
+                >
+                  {copy.exploreMovement(lang === 'fa' ? mov.englishTitle : mov.title)}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
       {activeMovementInfo && (
         <section
-          aria-label={`توضیح کامل سبک ${activeMovementInfo.title}`}
-          className="mb-6 bg-[#EAE0C1] border border-[#9D9676] rounded-[24px] p-5 sm:p-6 text-right space-y-4 shadow-sm"
+          aria-label={copy.movementAria(activeMovementInfo.title)}
+          className="mb-6 bg-[#EAE0C1] border border-[#9D9676] rounded-[24px] p-5 sm:p-6 text-start space-y-4 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C3B693] pb-3">
             <div>

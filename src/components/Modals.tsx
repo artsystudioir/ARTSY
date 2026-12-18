@@ -1,4 +1,6 @@
 import { X } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { UI_COPY } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -8,6 +10,9 @@ interface ModalProps {
 }
 
 export function AboutModal({ open, onClose }: ModalProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].modals;
+
   if (!open) return null;
 
   return (
@@ -32,9 +37,9 @@ export function AboutModal({ open, onClose }: ModalProps) {
             soundEngine.playTap();
             onClose();
           }}
-          aria-label="بستن پنجره درباره ما"
+          aria-label={copy.aboutCloseAria}
           style={{ color: 'var(--ui-accent)' }}
-          className="absolute top-4 left-4 p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
+          className={`absolute top-4 ${isRtl ? 'left-4' : 'right-4'} p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors`}
         >
           <X className="w-5 h-5" />
         </button>
@@ -43,18 +48,18 @@ export function AboutModal({ open, onClose }: ModalProps) {
           <div className="w-[74px] h-[122px] overflow-hidden flex items-center justify-center">
             <img
               src={resolveAssetUrl('/assets/aistudio/logo_c7a0e443.png')}
-              alt="لوگوی آرت‌زی"
+              alt={UI_COPY[lang].footer.logoAlt}
               className="w-[218%] max-w-none shrink-0"
             />
           </div>
         </div>
 
         <h2 id="about-modal-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black mb-2">
-          درباره آرت‌زی (ARTSY)
+          {copy.aboutTitle}
         </h2>
 
         <p style={{ color: 'var(--ui-subtext)' }} className="text-sm leading-relaxed mb-4">
-          آرت‌زی جایی برای کشف داستان آثار هنری، شناخت سبک‌های ماندگار تاریخ هنر و تجربه‌ی بازی‌وار دنیای شگفت‌انگیز نقاشی است.
+          {copy.aboutDesc}
         </p>
 
         <div
@@ -67,17 +72,17 @@ export function AboutModal({ open, onClose }: ModalProps) {
           >
             <img
               src={resolveAssetUrl('/assets/aistudio/image_82daf650.png')}
-              alt="پریِ نینیا"
+              alt={copy.creatorNameAlt}
               className="w-full h-full object-cover object-[52%_56%] -rotate-90 scale-110"
             />
           </div>
           <p style={{ color: 'var(--ui-text-color)' }} className="text-base font-extrabold">
-            ساخته شده توسط پریِ نینیا
+            {copy.aboutCreator}
           </p>
         </div>
 
         <p style={{ color: 'var(--ui-subtext)' }} className="text-xs leading-relaxed mb-5">
-          شامل کاوشگر تعاملی تابلوها، آزمون‌های چهارمرحله‌ای تاریخ هنر، جورچین شاهکارها، بازی حدس اثر و رنگ‌آمیزی وکتور خطی.
+          {copy.aboutFeatures}
         </p>
 
         <button
@@ -89,7 +94,7 @@ export function AboutModal({ open, onClose }: ModalProps) {
           style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
           className="w-full py-2.5 rounded-full font-bold text-sm transition-colors"
         >
-          بستن
+          {copy.close}
         </button>
       </div>
     </div>
@@ -97,6 +102,9 @@ export function AboutModal({ open, onClose }: ModalProps) {
 }
 
 export function ContactModal({ open, onClose }: ModalProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].modals;
+
   if (!open) return null;
 
   return (
@@ -121,40 +129,40 @@ export function ContactModal({ open, onClose }: ModalProps) {
             soundEngine.playTap();
             onClose();
           }}
-          aria-label="بستن پنجره راه‌های ارتباطی"
+          aria-label={copy.contactCloseAria}
           style={{ color: 'var(--ui-accent)' }}
-          className="absolute top-4 left-4 p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
+          className={`absolute top-4 ${isRtl ? 'left-4' : 'right-4'} p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors`}
         >
           <X className="w-5 h-5" />
         </button>
 
         <h2 id="contact-modal-title" style={{ color: 'var(--ui-text-color)' }} className="text-xl font-black mb-2">
-          راه‌های ارتباطی با آرت‌زی
+          {copy.contactTitle}
         </h2>
         <p style={{ color: 'var(--ui-subtext)' }} className="text-sm mb-4">
-          برای ارسال پیشنهادها، نقدهای هنری و همکاری با تیم آرت‌زی:
+          {copy.contactSubtitle}
         </p>
 
-        <div className="space-y-2.5 text-right text-sm mb-5">
+        <div className="space-y-2.5 text-start text-sm mb-5">
           <div
             style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
             className="border rounded-xl px-4 py-2.5 flex items-center justify-between shadow-xs"
           >
-            <span style={{ color: 'var(--ui-subtext)' }}>ایمیل</span>
+            <span style={{ color: 'var(--ui-subtext)' }}>{copy.emailLabel}</span>
             <span style={{ color: 'var(--ui-text-color)' }} className="font-bold" dir="ltr">hello@artsy-edu.ir</span>
           </div>
           <div
             style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
             className="border rounded-xl px-4 py-2.5 flex items-center justify-between shadow-xs"
           >
-            <span style={{ color: 'var(--ui-subtext)' }}>اینستاگرام</span>
+            <span style={{ color: 'var(--ui-subtext)' }}>{copy.instagramLabel}</span>
             <span style={{ color: 'var(--ui-text-color)' }} className="font-bold" dir="ltr">@artsy.iran</span>
           </div>
           <div
             style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
             className="border rounded-xl px-4 py-2.5 flex items-center justify-between shadow-xs"
           >
-            <span style={{ color: 'var(--ui-subtext)' }}>تلگرام</span>
+            <span style={{ color: 'var(--ui-subtext)' }}>{copy.telegramLabel}</span>
             <span style={{ color: 'var(--ui-text-color)' }} className="font-bold" dir="ltr">@artsy_channel</span>
           </div>
         </div>
@@ -168,7 +176,7 @@ export function ContactModal({ open, onClose }: ModalProps) {
           style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
           className="w-full py-2.5 rounded-full font-bold text-sm transition-colors"
         >
-          متوجه شدم
+          {copy.gotIt}
         </button>
       </div>
     </div>

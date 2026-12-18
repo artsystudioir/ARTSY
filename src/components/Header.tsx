@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Home, Menu, Music, Search, User, Volume2, VolumeX, X } from 'lucide-react';
+import { Home, Languages, Menu, Music, Search, User, Volume2, VolumeX, X } from 'lucide-react';
 import { ARTISTS, type Artist } from '../data/artists';
 import { ARTWORKS, getArtworkCardPosition, type Artwork } from '../data/artworks';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtist } from '../i18n/data/artistsEn';
+import { localizeArtwork } from '../i18n/data/artworksEn';
+import { UI_COPY } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { sanitizeInput, type PublicUser } from '../utils/auth';
 import { searchArtists, searchArtworks } from '../utils/gameLogic';
@@ -44,6 +48,9 @@ export function Header({
   currentUser,
   onOpenAuth
 }: HeaderProps) {
+  const { lang, isRtl, toggleLang } = useLanguage();
+  const copy = UI_COPY[lang].header;
+
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -74,7 +81,7 @@ export function Header({
   return (
     <header className="w-full max-w-[1040px] mx-auto px-4 pt-3 pb-2 relative z-30">
       <div className="flex items-center justify-between gap-2 sm:gap-4">
-        {/* Right in RTL: Home / Profile + Music + Hamburger Menu */}
+        {/* Start side: Home / Profile + Music + Hamburger Menu + Language Switcher */}
         <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
           {currentView !== 'home' && (
             <button
@@ -83,7 +90,7 @@ export function Header({
                 soundEngine.playTap();
                 onNavigate('home');
               }}
-              aria-label="بازگشت به صفحه اصلی"
+              aria-label={copy.backHomeAria}
               style={{ color: 'var(--ui-accent)' }}
               className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
             >
@@ -104,8 +111,8 @@ export function Header({
             }}
             aria-label={
               currentUser
-                ? `حساب کاربری و پروفایل ${currentUser.displayName}`
-                : 'ورود به حساب کاربری یا عضویت'
+                ? copy.accountAriaUser(currentUser.displayName)
+                : copy.accountAriaGuest
             }
             style={{ color: 'var(--ui-accent)' }}
             className="p-1 sm:p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors flex items-center justify-center shrink-0"
@@ -132,7 +139,7 @@ export function Header({
               soundEngine.playTap();
               onNavigate('music');
             }}
-            aria-label="بخش موزیک و ترانه"
+            aria-label={copy.musicAria}
             style={{ color: 'var(--ui-accent)' }}
             className={`p-1.5 sm:p-2 rounded-full transition-colors ${
               currentView === 'music' ? 'bg-[var(--ui-card-bg)]' : 'hover:bg-[var(--ui-card-bg)]'
@@ -147,12 +154,31 @@ export function Header({
               soundEngine.playTap();
               setMenuOpen((v) => !v);
             }}
-            aria-label="منوی اصلی"
+            aria-label={copy.menuAria}
             aria-expanded={menuOpen}
             style={{ color: 'var(--ui-accent)' }}
             className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
             {menuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.2} />}
+          </button>
+
+          {/* Top-Bar Language Switcher (Translate Icon) */}
+          <button
+            type="button"
+            data-testid="language-switcher"
+            onClick={() => {
+              soundEngine.playTap();
+              toggleLang();
+            }}
+            aria-label={copy.langSwitchAria}
+            title={copy.langSwitchAria}
+            style={{ color: 'var(--ui-accent)' }}
+            className="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors flex items-center gap-1 shrink-0"
+          >
+            <Languages className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.2} />
+            <span className="text-[10px] sm:text-[11px] font-black tracking-wide leading-none">
+              {copy.langBadge}
+            </span>
           </button>
         </div>
 
@@ -170,7 +196,7 @@ export function Header({
               soundEngine.playTap();
               onNavigate('home');
             }}
-            aria-label="صفحه اصلی آرت‌زی"
+            aria-label={copy.logoAria}
             className="flex flex-col items-center group focus:outline-none shrink-0"
           >
             <div className="w-[116px] sm:w-[172px] h-[46px] sm:h-[69px] overflow-hidden">
@@ -183,12 +209,12 @@ export function Header({
           </button>
         )}
 
-        {/* Left in RTL: Mute audio toggle */}
+        {/* End side: Mute audio toggle */}
         <div className="flex items-center gap-2 shrink-0 min-w-[40px] sm:min-w-[76px] justify-end">
           <button
             type="button"
             onClick={handleToggleMute}
-            aria-label={muted ? 'فعال‌سازی صدا' : 'قطع صدا'}
+            aria-label={muted ? copy.unmuteAria : copy.muteAria}
             style={{ color: 'var(--ui-accent)' }}
             className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
@@ -211,15 +237,19 @@ export function Header({
               onFocus={() => {
                 if (query.trim()) setDropdownOpen(true);
               }}
-              placeholder="یه شاهکار پیدا کن..."
-              aria-label="جستجوی شاهکار هنری"
+              placeholder={copy.searchPlaceholder}
+              aria-label={copy.searchAria}
               style={{ backgroundColor: 'var(--ui-search-bg)', borderColor: 'var(--ui-search-border)' }}
-              className="w-full h-10 border rounded-full pr-12 pl-4 text-sm text-[var(--ui-text-color)] placeholder:text-[#7A6D59] focus:outline-none focus:bg-[#FFF9E8] transition-colors shadow-xs"
+              className={`w-full h-10 border rounded-full ${
+                isRtl ? 'pr-12 pl-4' : 'pl-12 pr-4'
+              } text-sm text-[var(--ui-text-color)] placeholder:text-[#7A6D59] focus:outline-none focus:bg-[#FFF9E8] transition-colors shadow-xs`}
             />
             <span
               aria-hidden="true"
               style={{ backgroundColor: 'var(--ui-search-icon)', color: 'var(--ui-btn-text)' }}
-              className="absolute right-0.5 w-9 h-9 rounded-full flex items-center justify-center pointer-events-none"
+              className={`absolute ${
+                isRtl ? 'right-0.5' : 'left-0.5'
+              } w-9 h-9 rounded-full flex items-center justify-center pointer-events-none`}
             >
               <Search className="w-4 h-4" strokeWidth={2.4} />
             </span>
@@ -228,69 +258,75 @@ export function Header({
           {dropdownOpen && query.trim().length > 0 && (
             <div
               role="listbox"
-              aria-label="نتایج جستجو"
+              aria-label={copy.searchResultsAria}
               style={{ backgroundColor: 'var(--art-frame-bg, #FAF2DC)', borderColor: 'var(--art-frame-border, #9D9676)' }}
               className="absolute left-0 right-0 top-full mt-1.5 border rounded-2xl shadow-lg max-h-80 overflow-y-auto z-50 backdrop-blur-md"
             >
               {results.length === 0 && artistResults.length === 0 ? (
                 <div style={{ color: 'var(--ui-subtext)' }} className="p-4 text-center text-sm">
-                  اثر یا هنرمندی با عنوان «{query}» یافت نشد.
+                  {copy.searchEmpty(query)}
                 </div>
               ) : (
                 <>
-                  {artistResults.map((artist) => (
-                    <button
-                      key={`artist-${artist.id}`}
-                      type="button"
-                      role="option"
-                      onClick={() => {
-                        soundEngine.playTap();
-                        setDropdownOpen(false);
-                        setQuery('');
-                        onSelectArtist(artist.id);
-                      }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-right hover:bg-[var(--ui-card-bg)] border-b border-[var(--ui-card-border)] last:border-b-0 transition-colors"
-                    >
-                      <img
-                        src={resolveAssetUrl(artist.portrait)}
-                        alt={artist.name}
-                        className="w-11 h-11 rounded-full object-cover object-top shrink-0 border border-[var(--ui-card-border)]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div style={{ color: 'var(--ui-text-color)' }} className="font-bold text-sm truncate">{artist.name}</div>
-                        <div style={{ color: 'var(--ui-subtext)' }} className="text-xs truncate">
-                          پروفایل هنرمند · {artist.movement} · {artist.lifespan}
+                  {artistResults.map((baseArtist) => {
+                    const artist = localizeArtist(baseArtist, lang);
+                    return (
+                      <button
+                        key={`artist-${artist.id}`}
+                        type="button"
+                        role="option"
+                        onClick={() => {
+                          soundEngine.playTap();
+                          setDropdownOpen(false);
+                          setQuery('');
+                          onSelectArtist(artist.id);
+                        }}
+                        className="w-full flex items-center gap-3 px-3.5 py-2.5 text-start hover:bg-[var(--ui-card-bg)] border-b border-[var(--ui-card-border)] last:border-b-0 transition-colors"
+                      >
+                        <img
+                          src={resolveAssetUrl(artist.portrait)}
+                          alt={artist.name}
+                          className="w-11 h-11 rounded-full object-cover object-top shrink-0 border border-[var(--ui-card-border)]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div style={{ color: 'var(--ui-text-color)' }} className="font-bold text-sm truncate">{artist.name}</div>
+                          <div style={{ color: 'var(--ui-subtext)' }} className="text-xs truncate">
+                            {copy.artistProfileLabel} · {artist.movement} · {artist.lifespan}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))}
-                  {results.map((art) => (
-                    <button
-                      key={art.id}
-                      type="button"
-                      role="option"
-                      onClick={() => {
-                        soundEngine.playTap();
-                        setDropdownOpen(false);
-                        setQuery('');
-                        onSelectArtwork(art.id);
-                      }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 text-right hover:bg-[var(--ui-card-bg)] border-b border-[var(--ui-card-border)] last:border-b-0 transition-colors"
-                    >
-                      <img
-                        src={resolveAssetUrl(art.image)}
-                        alt={art.title}
-                        style={{ objectPosition: getArtworkCardPosition(art.id) }}
-                        className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[var(--ui-card-border)]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div style={{ color: 'var(--ui-text-color)' }} className="font-bold text-sm truncate">{art.title}</div>
-                        <div style={{ color: 'var(--ui-subtext)' }} className="text-xs truncate">
-                          {art.artist} · {art.year} · {art.movement}
+                      </button>
+                    );
+                  })}
+                  {results.map((baseArt) => {
+                    const art = localizeArtwork(baseArt, lang);
+                    return (
+                      <button
+                        key={art.id}
+                        type="button"
+                        role="option"
+                        onClick={() => {
+                          soundEngine.playTap();
+                          setDropdownOpen(false);
+                          setQuery('');
+                          onSelectArtwork(art.id);
+                        }}
+                        className="w-full flex items-center gap-3 px-3.5 py-2.5 text-start hover:bg-[var(--ui-card-bg)] border-b border-[var(--ui-card-border)] last:border-b-0 transition-colors"
+                      >
+                        <img
+                          src={resolveAssetUrl(art.image)}
+                          alt={art.title}
+                          style={{ objectPosition: getArtworkCardPosition(art.id) }}
+                          className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[var(--ui-card-border)]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div style={{ color: 'var(--ui-text-color)' }} className="font-bold text-sm truncate">{art.title}</div>
+                          <div style={{ color: 'var(--ui-subtext)' }} className="text-xs truncate">
+                            {art.artist} · {art.year} · {art.movement}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </>
               )}
             </div>
@@ -301,40 +337,40 @@ export function Header({
       {/* Navigation Drawer Menu */}
       {menuOpen && (
         <nav
-          aria-label="منوی ناوبری"
+          aria-label={copy.navAria}
           style={{ backgroundColor: 'var(--art-frame-bg, #FBF4E2)', borderColor: 'var(--art-frame-border, #9D9676)' }}
-          className="absolute right-4 top-14 w-64 border rounded-2xl shadow-xl p-2 z-50 backdrop-blur-md"
+          className={`absolute ${isRtl ? 'right-4' : 'left-4'} top-14 w-64 border rounded-2xl shadow-xl p-2 z-50 backdrop-blur-md`}
         >
           {[
-            { label: 'صفحه اصلی', action: () => onNavigate('home') },
+            { label: copy.navHome, action: () => onNavigate('home') },
             ...(onOpenAuth
               ? [
                   {
                     label: currentUser
-                      ? `حساب کاربری (${currentUser.displayName})`
-                      : 'ورود / ایجاد حساب کاربری',
+                      ? copy.navAccountUser(currentUser.displayName)
+                      : copy.navAccountGuest,
                     action: () => onOpenAuth(currentUser ? 'favorites' : 'signin')
                   },
                   {
-                    label: 'شاهکارهای موردعلاقه (علاقه‌مندی‌ها)',
+                    label: copy.navFavorites,
                     action: () => onOpenAuth('favorites')
                   },
                   {
-                    label: 'آرشیو تابلوهای من',
+                    label: copy.navArchive,
                     action: () => onOpenAuth('archive')
                   }
                 ]
               : []),
-            { label: 'تاریخ هنر (گالری آثار)', action: () => onNavigate('history') },
-            { label: 'سبک‌های هنری', action: () => onNavigate('styles') },
-            { label: 'هنرمندان (زندگی‌نامه و آثار)', action: () => onNavigate('artists') },
-            { label: 'آزمون‌های هنری', action: () => onNavigate('quiz') },
-            { label: 'بازی جورچین', action: () => onNavigate('jigsaw') },
-            { label: 'بازی حدس بزن!', action: () => onNavigate('guess') },
-            { label: 'دست به قلم شو! (رنگ‌آمیزی)', action: () => onNavigate('coloring') },
-            { label: 'موزیک و ترانه‌ها', action: () => onNavigate('music') },
-            { label: 'درباره ما', action: onOpenAbout },
-            { label: 'راه‌های ارتباطی', action: onOpenContact }
+            { label: copy.navHistory, action: () => onNavigate('history') },
+            { label: copy.navStyles, action: () => onNavigate('styles') },
+            { label: copy.navArtists, action: () => onNavigate('artists') },
+            { label: copy.navQuiz, action: () => onNavigate('quiz') },
+            { label: copy.navJigsaw, action: () => onNavigate('jigsaw') },
+            { label: copy.navGuess, action: () => onNavigate('guess') },
+            { label: copy.navColoring, action: () => onNavigate('coloring') },
+            { label: copy.navMusic, action: () => onNavigate('music') },
+            { label: copy.navAbout, action: onOpenAbout },
+            { label: copy.navContact, action: onOpenContact }
           ].map((item) => (
             <button
               key={item.label}
@@ -345,7 +381,7 @@ export function Header({
                 item.action();
               }}
               style={{ color: 'var(--ui-text-color)' }}
-              className="w-full text-right px-3.5 py-2.5 rounded-xl text-sm font-semibold hover:bg-[var(--ui-card-bg)] transition-colors"
+              className="w-full text-start px-3.5 py-2.5 rounded-xl text-sm font-semibold hover:bg-[var(--ui-card-bg)] transition-colors"
             >
               {item.label}
             </button>

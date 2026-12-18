@@ -7,9 +7,11 @@ import {
   getJigsawLevelConfig,
   isJigsawSolved,
   shuffleIndices,
-  toPersianDigits,
   type PieceEdges
 } from '../utils/gameLogic';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeJigsawLevel } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY, formatNumber } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -150,8 +152,11 @@ interface DragState {
 }
 
 export function JigsawGame({ onCelebrate }: JigsawGameProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].jigsaw;
+
   const [level, setLevel] = useState(1);
-  const config = getJigsawLevelConfig(level);
+  const config = localizeJigsawLevel(getJigsawLevelConfig(level), lang);
   const totalPieces = config.rows * config.cols;
 
   const edges = useMemo(
@@ -165,23 +170,40 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
   const [activeDrag, setActiveDrag] = useState<DragState | null>(null);
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
+  const [hintPeeksUsed, setHintPeeksUsed] = useState(0);
   const [solved, setSolved] = useState(false);
 
   const boardRef = useRef<HTMLDivElement | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+  const snapMargin = config.snapMargin ?? 36;
+  const maxHintPeeks = config.maxHintPeeks;
+  const hintPeeksRemaining =
+    maxHintPeeks !== undefined ? Math.max(0, maxHintPeeks - hintPeeksUsed) : null;
+
+  const clearHintTimer = () => {
+    if (hintTimerRef.current !== null) {
+      window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+  };
 
   const resetLevel = (targetLevel = level) => {
     const cfg = getJigsawLevelConfig(targetLevel);
     const count = cfg.rows * cfg.cols;
+    clearHintTimer();
     setTrayPieces(shuffleIndices(count));
     setBoardSlots({});
     setSelectedPiece(null);
     setActiveDrag(null);
     setHoveredSlot(null);
+    setShowHint(false);
+    setHintPeeksUsed(0);
     setSolved(false);
   };
 
   useEffect(() => {
     resetLevel(level);
+    return () => clearHintTimer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level]);
 
@@ -287,7 +309,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
             bRect,
             config.rows,
             config.cols,
-            36
+            snapMargin
           );
         }
 
@@ -321,7 +343,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
             bRect,
             config.rows,
             config.cols,
-            36
+            snapMargin
           );
         }
 
@@ -355,14 +377,25 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
       {/* Level Selector Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
-          <h1 className="text-2xl font-black text-[#3E352B]">جورچین شاهکارها</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-black text-[#3E352B]">{copy.title}</h1>
+            {config.maxHintPeeks !== undefined && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#C8DFC0] border border-[#789D68] text-[11px] font-extrabold text-[#28471C]">
+                {copy.hardBadge}
+              </span>
+            )}
+          </div>
           <p className="text-xs sm:text-sm text-[#6C5F4E]">
-            {config.artworkTitle} · {config.artist} ({toPersianDigits(config.rows)}×
-            {toPersianDigits(config.cols)} قطعه)
+            {copy.subtitle(
+              config.artworkTitle,
+              config.artist,
+              formatNumber(config.rows, lang),
+              formatNumber(config.cols, lang)
+            )}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="سطح جورچین">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={copy.levelTabAria}>
           {JIGSAW_LEVELS.map((lvl) => (
             <button
               key={lvl.level}
@@ -379,7 +412,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                   : 'bg-[#DED2B4] text-[#4D4438] border-[#A89B7C] hover:bg-[#D2C3A0]'
               }`}
             >
-              مرحله {toPersianDigits(lvl.level)}
+              {copy.levelBtn(formatNumber(lvl.level, lang))}
             </button>
           ))}
         </div>
@@ -411,8 +444,10 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
               {showHint && (
                 <img
                   src={resolveAssetUrl(config.image)}
-                  alt="پیش‌نمایش راهنما"
-                  className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+                  alt={copy.hintPreviewAlt}
+                  className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${
+                    config.hintDurationMs ? 'opacity-15' : 'opacity-35'
+                  }`}
                 />
               )}
 
@@ -464,9 +499,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                     >
                       <button
                         type="button"
-                        aria-label={`خانه جورچین ${toPersianDigits(slotIdx + 1)}${
-                          isCorrectSpot ? ' قفل شده' : ''
-                        }`}
+                        aria-label={copy.slotAria(formatNumber(slotIdx + 1, lang), isCorrectSpot)}
                         className={`w-full h-full block focus:outline-none relative ${
                           isCorrectSpot ? 'cursor-default' : 'cursor-pointer'
                         }`}
@@ -492,7 +525,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                         {/* Lock indicator */}
                         {isCorrectSpot && (
                           <div className="absolute top-1 right-1 z-30 opacity-75">
-                            <span className="sr-only">قفل شده</span>
+                            <span className="sr-only">{copy.lockedSr}</span>
                           </div>
                         )}
                       </button>
@@ -506,14 +539,14 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
           {/* Solved Victory Banner */}
           {solved && (
             <div
-              dir="rtl"
+              dir={isRtl ? 'rtl' : 'ltr'}
               data-testid="jigsaw-victory-banner"
               className="mt-4 w-full max-w-[460px] bg-[#D6D4AD] border-2 border-[#444D36] rounded-2xl p-4 text-center shadow-md animate-fadeIn"
             >
               <div className="flex items-center justify-center gap-2 mb-1">
                 <Check className="w-5 h-5 text-[#444D36]" />
                 <p className="text-lg font-black text-[#3E352B]">
-                  آفرین! تابلوی «{config.artworkTitle}» تکمیل شد!
+                  {copy.victoryTitle(config.artworkTitle)}
                 </p>
               </div>
               {level < JIGSAW_LEVELS.length && (
@@ -525,36 +558,60 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                   }}
                   className="mt-2.5 px-6 py-1.5 rounded-full bg-[#444D36] text-[#F5E9C7] text-sm font-bold hover:bg-[#323A27] transition-colors"
                 >
-                  رفتن به مرحله {toPersianDigits(level + 1)} ←
+                  {copy.nextLevelBtn(formatNumber(level + 1, lang))}
                 </button>
               )}
             </div>
           )}
 
-          {/* Bottom Controls: شروع دوباره (left) & راهنما (right) matching page_puzzles_a2722b3b.jpg */}
+          {/* Bottom Controls */}
           <div
-            dir="rtl"
+            dir={isRtl ? 'rtl' : 'ltr'}
             className="w-full max-w-[460px] flex items-center justify-between mt-5 gap-3"
           >
             <button
               type="button"
               onClick={() => {
                 soundEngine.playTap();
-                setShowHint((h) => !h);
+                if (config.hintDurationMs && maxHintPeeks !== undefined) {
+                  if (showHint) {
+                    clearHintTimer();
+                    setShowHint(false);
+                    return;
+                  }
+                  if (hintPeeksUsed >= maxHintPeeks) return;
+                  setHintPeeksUsed((c) => c + 1);
+                  setShowHint(true);
+                  clearHintTimer();
+                  hintTimerRef.current = window.setTimeout(() => {
+                    setShowHint(false);
+                    hintTimerRef.current = null;
+                  }, config.hintDurationMs);
+                } else {
+                  setShowHint((h) => !h);
+                }
               }}
+              disabled={!showHint && hintPeeksRemaining === 0}
               aria-pressed={showHint}
-              className={`px-6 py-2 rounded-full border text-sm font-extrabold flex items-center gap-2 transition-colors ${
+              className={`px-6 py-2 rounded-full border text-sm font-extrabold flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                 showHint
                   ? 'bg-[#C9BC9A] border-[#7C715C] text-[#3E352B]'
                   : 'bg-[#DED2B4] border-[#A89B7C] text-[#5B5041] hover:bg-[#D2C3A0]'
               }`}
             >
               <Lightbulb className="w-4 h-4" />
-              <span>راهنما</span>
+              <span>
+                {hintPeeksRemaining !== null
+                  ? copy.hintWithCount(formatNumber(hintPeeksRemaining, lang))
+                  : copy.hint}
+              </span>
             </button>
 
             <span className="text-xs font-bold text-[#6C5F4E] tabular-nums">
-              {toPersianDigits(placedCorrectCount)} / {toPersianDigits(totalPieces)} قفل شده
+              {copy.lockedCounter(
+                formatNumber(placedCorrectCount, lang),
+                formatNumber(totalPieces, lang)
+              )}
             </span>
 
             <button
@@ -565,16 +622,16 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
               }}
               className="px-6 py-2 rounded-full bg-[#DED2B4] border border-[#A89B7C] text-sm font-extrabold text-[#5B5041] hover:bg-[#D2C3A0] flex items-center gap-2 transition-colors"
             >
-              <span>شروع دوباره</span>
+              <span>{copy.restart}</span>
               <RotateCcw className="w-4 h-4" />
             </button>
           </div>
         </div>
 
         {/* Right: Piece Tray Panel matching page_puzzles_a2722b3b.jpg */}
-        <div dir="rtl" className="relative pt-4">
+        <div dir={isRtl ? 'rtl' : 'ltr'} className="relative pt-4">
           <div className="absolute top-0 left-1/2 -translate-x-1/2 z-10 px-6 py-1 rounded-full bg-[#C6B999] border border-[#9D9676] text-sm font-extrabold text-[#4E4436] whitespace-nowrap shadow-xs">
-            قطعات جورچین
+            {copy.trayTitle}
           </div>
 
           <div
@@ -583,7 +640,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
           >
             {trayPieces.length === 0 ? (
               <div className="h-60 flex items-center justify-center text-sm font-bold text-[#6C5F4E] text-center px-4">
-                همه قطعات روی صفحه قرار گرفته‌اند!
+                {copy.trayEmpty}
               </div>
             ) : (
               <div className="grid grid-cols-3 gap-2 p-2">
@@ -594,7 +651,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                       key={pieceIdx}
                       type="button"
                       data-testid={`jigsaw-piece-${pieceIdx}`}
-                      aria-label={`قطعه شماره ${toPersianDigits(pieceIdx + 1)}`}
+                      aria-label={copy.pieceAria(formatNumber(pieceIdx + 1, lang))}
                       onClick={() => {
                         soundEngine.playTap();
                         setSelectedPiece((prev) => (prev === pieceIdx ? null : pieceIdx));

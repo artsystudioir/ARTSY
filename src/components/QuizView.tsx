@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { QUIZ_LEVELS } from '../data/quizzes';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeQuizLevel } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY, formatNumber, formatTimer } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
-import { evaluateQuiz, formatPersianTimer, toPersianDigits } from '../utils/gameLogic';
+import { evaluateQuiz } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 
 interface QuizViewProps {
@@ -12,10 +15,15 @@ interface QuizViewProps {
 }
 
 export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
-  const quizConfig = QUIZ_LEVELS.find((q) => q.level === level) ?? QUIZ_LEVELS[0];
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].quiz;
+
+  const baseQuizConfig = QUIZ_LEVELS.find((q) => q.level === level) ?? QUIZ_LEVELS[0];
+  const quizConfig = localizeQuizLevel(baseQuizConfig, lang);
+
   const [qIndex, setQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [timeLeft, setTimeLeft] = useState(quizConfig.timeLimitSeconds);
+  const [timeLeft, setTimeLeft] = useState(baseQuizConfig.timeLimitSeconds);
   const [result, setResult] = useState<{
     correctCount: number;
     total: number;
@@ -25,9 +33,9 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
   useEffect(() => {
     setQIndex(0);
     setAnswers({});
-    setTimeLeft(quizConfig.timeLimitSeconds);
+    setTimeLeft(baseQuizConfig.timeLimitSeconds);
     setResult(null);
-  }, [level, quizConfig.timeLimitSeconds]);
+  }, [level, baseQuizConfig.timeLimitSeconds]);
 
   useEffect(() => {
     if (result) return;
@@ -45,19 +53,37 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
 
   useEffect(() => {
     if (timeLeft === 0 && !result) {
-      const evaluated = evaluateQuiz(quizConfig.questions, answers, quizConfig.passScore);
+      const evaluated = evaluateQuiz(
+        baseQuizConfig.questions,
+        answers,
+        baseQuizConfig.passScore
+      );
       setResult(evaluated);
-      onComplete(quizConfig.level, evaluated.passed, evaluated.correctCount, evaluated.total);
+      onComplete(
+        baseQuizConfig.level,
+        evaluated.passed,
+        evaluated.correctCount,
+        evaluated.total
+      );
     }
-  }, [timeLeft, result, quizConfig, answers, onComplete]);
+  }, [timeLeft, result, baseQuizConfig, answers, onComplete]);
 
   const currentQuestion = quizConfig.questions[qIndex];
   const progressPct = ((qIndex + 1) / quizConfig.questions.length) * 100;
 
   const handleFinish = () => {
-    const evaluated = evaluateQuiz(quizConfig.questions, answers, quizConfig.passScore);
+    const evaluated = evaluateQuiz(
+      baseQuizConfig.questions,
+      answers,
+      baseQuizConfig.passScore
+    );
     setResult(evaluated);
-    onComplete(quizConfig.level, evaluated.passed, evaluated.correctCount, evaluated.total);
+    onComplete(
+      baseQuizConfig.level,
+      evaluated.passed,
+      evaluated.correctCount,
+      evaluated.total
+    );
   };
 
   if (result) {
@@ -69,19 +95,22 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
         >
           <div className="text-5xl mb-3">{result.passed ? '🏆' : '🎨'}</div>
           <h2 className="text-2xl font-black text-[#3E352B] mb-2">
-            {result.passed ? 'تبریک! آزمون با موفقیت سپری شد' : 'تلاش خوبی بود!'}
+            {result.passed ? copy.resultPassed : copy.resultEncourage}
           </h2>
           <p className="text-base font-bold text-[#5E5242] mb-5">
-            پاسخ صحیح: {toPersianDigits(result.correctCount)} از {toPersianDigits(result.total)}
+            {copy.resultScore(
+              formatNumber(result.correctCount, lang),
+              formatNumber(result.total, lang)
+            )}
           </p>
 
-          {result.passed && quizConfig.level < 4 && (
+          {result.passed && quizConfig.level < QUIZ_LEVELS.length && (
             <div className="bg-[#D6D4AD] border border-[#969873] rounded-2xl py-3 px-4 mb-5 font-extrabold text-sm text-[#3E352B]">
-              مرحله {toPersianDigits(quizConfig.level + 1)} برای شما باز شد!
+              {copy.unlockedNext(formatNumber(quizConfig.level + 1, lang))}
             </div>
           )}
 
-          <div className="text-right space-y-2.5 mb-6 max-h-60 overflow-y-auto pr-1">
+          <div className="text-start space-y-2.5 mb-6 max-h-60 overflow-y-auto pe-1">
             {quizConfig.questions.map((q, idx) => {
               const userPick = answers[idx];
               const isOk = userPick === q.correctIndex;
@@ -95,7 +124,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
                   }`}
                 >
                   <div className="font-extrabold mb-1">
-                    {toPersianDigits(idx + 1)}. {q.options[q.correctIndex]}
+                    {formatNumber(idx + 1, lang)}. {q.options[q.correctIndex]}
                   </div>
                   <div>{q.explanation}</div>
                 </div>
@@ -110,12 +139,12 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
                 soundEngine.playTap();
                 setQIndex(0);
                 setAnswers({});
-                setTimeLeft(quizConfig.timeLimitSeconds);
+                setTimeLeft(baseQuizConfig.timeLimitSeconds);
                 setResult(null);
               }}
               className="px-6 py-2.5 rounded-full bg-[#D9CEB2] border border-[#9D9676] text-sm font-bold text-[#3E352B] hover:bg-[#CDC0A0]"
             >
-              تکرار آزمون
+              {copy.retry}
             </button>
             <button
               type="button"
@@ -126,7 +155,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
               style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
               className="px-7 py-2.5 rounded-full text-sm font-bold"
             >
-              بازگشت به خانه
+              {copy.backHome}
             </button>
           </div>
         </div>
@@ -140,11 +169,14 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
       <div className="mb-6">
         <div className="flex items-center justify-between text-base font-extrabold text-[#5E5242] mb-2">
           <span className="tabular-nums">
-            سوال {toPersianDigits(qIndex + 1)} از {toPersianDigits(quizConfig.questions.length)}
+            {copy.questionCounter(
+              formatNumber(qIndex + 1, lang),
+              formatNumber(quizConfig.questions.length, lang)
+            )}
           </span>
           <span className="flex items-center gap-1.5 tabular-nums" dir="ltr">
             <Clock className="w-5 h-5" />
-            <span>{formatPersianTimer(timeLeft)}</span>
+            <span>{formatTimer(timeLeft, lang)}</span>
           </span>
         </div>
         <div className="w-full h-3.5 rounded-full bg-[#CFC3A4] border border-[#A89C7C] overflow-hidden">
@@ -166,7 +198,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
           <div className="w-full h-[250px] sm:h-[310px] rounded-[10px] overflow-hidden">
             <img
               src={resolveAssetUrl(currentQuestion.image)}
-              alt="تصویر سوال آزمون"
+              alt={copy.imageAlt}
               style={{
                 transform: `scale(${currentQuestion.crop.scale})`,
                 transformOrigin: `${currentQuestion.crop.posX}% ${currentQuestion.crop.posY}%`
@@ -180,7 +212,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
           <div className="inline-flex rounded-[14px] border-2 border-[#C7BA97] bg-[#EFE4C4] p-2 shadow-sm max-w-[540px]">
             <img
               src={resolveAssetUrl(currentQuestion.image)}
-              alt="تصویر سوال آزمون"
+              alt={copy.imageAlt}
               className="block max-w-full max-h-[290px] sm:max-h-[340px] w-auto h-auto rounded-[10px]"
             />
           </div>
@@ -193,7 +225,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
           const isSelected = answers[qIndex] === idx;
           return (
             <button
-              key={opt}
+              key={idx}
               type="button"
               role="radio"
               aria-checked={isSelected}
@@ -231,8 +263,9 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
           disabled={qIndex === 0}
           className="px-7 py-2.5 rounded-full bg-[#D9CEB2] border border-[#A89B7C] text-sm font-extrabold text-[#4D4438] hover:bg-[#CEC0A0] disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-2"
         >
-          <span>سوال قبل</span>
-          <span aria-hidden="true">→</span>
+          {!isRtl && <span aria-hidden="true">←</span>}
+          <span>{copy.prevQ}</span>
+          {isRtl && <span aria-hidden="true">→</span>}
         </button>
 
         <button
@@ -247,8 +280,11 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
           }}
           className="px-7 py-2.5 rounded-full bg-[#D9CEB2] border border-[#A89B7C] text-sm font-extrabold text-[#4D4438] hover:bg-[#CEC0A0] flex items-center gap-2"
         >
-          <span aria-hidden="true">←</span>
-          <span>{qIndex === quizConfig.questions.length - 1 ? 'ثبت نهایی' : 'سوال بعد'}</span>
+          {isRtl && <span aria-hidden="true">←</span>}
+          <span>
+            {qIndex === quizConfig.questions.length - 1 ? copy.submitFinal : copy.nextQ}
+          </span>
+          {!isRtl && <span aria-hidden="true">→</span>}
         </button>
       </div>
     </div>

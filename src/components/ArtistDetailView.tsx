@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { ARTISTS, getNotableWorkCardPosition, getPortraitObjectPosition, type ArtistNotableWork } from '../data/artists';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtist } from '../i18n/data/artistsEn';
+import { UI_COPY, formatNumber } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
-import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
 
@@ -23,23 +25,29 @@ export function ArtistDetailView({
   isLiked = () => false,
   onToggleLike = () => {}
 }: ArtistDetailViewProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].artistDetail;
+
   const idx = Math.max(
     0,
     ARTISTS.findIndex((a) => a.id === artistId)
   );
-  const artist = ARTISTS[idx];
-  const [previewWork, setPreviewWork] = useState<ArtistNotableWork | null>(null);
+  const artist = localizeArtist(ARTISTS[idx], lang);
+  const [previewWorkId, setPreviewWorkId] = useState<string | null>(null);
+  const previewWork = previewWorkId
+    ? artist.works.find((w) => w.id === previewWorkId) ?? null
+    : null;
 
   const handlePrev = () => {
     soundEngine.playTap();
-    setPreviewWork(null);
+    setPreviewWorkId(null);
     const prevIdx = (idx - 1 + ARTISTS.length) % ARTISTS.length;
     onSelectArtist(ARTISTS[prevIdx].id);
   };
 
   const handleNext = () => {
     soundEngine.playTap();
-    setPreviewWork(null);
+    setPreviewWorkId(null);
     const nextIdx = (idx + 1) % ARTISTS.length;
     onSelectArtist(ARTISTS[nextIdx].id);
   };
@@ -49,7 +57,7 @@ export function ArtistDetailView({
     if (work.artworkId) {
       onSelectArtwork(work.artworkId);
     } else {
-      setPreviewWork(work);
+      setPreviewWorkId(work.id);
     }
   };
 
@@ -64,26 +72,36 @@ export function ArtistDetailView({
           }}
           className="text-xs sm:text-sm font-bold text-[#6C5E4D] hover:text-[#3E352B] flex items-center gap-1 transition-colors"
         >
-          <span aria-hidden="true">→</span>
-          <span>بازگشت به فهرست هنرمندان</span>
+          <span aria-hidden="true">{UI_COPY[lang].arrowBack}</span>
+          <span>{copy.backToArtists}</span>
         </button>
 
         <span className="text-xs font-bold text-[#7A6D59] tabular-nums">
-          هنرمند {toPersianDigits(idx + 1)} از {toPersianDigits(ARTISTS.length)}
+          {copy.counter(formatNumber(idx + 1, lang), formatNumber(ARTISTS.length, lang))}
         </span>
       </div>
 
       <article className="bg-[#DFD9B5]/65 border border-[#C3B693] rounded-[26px] overflow-hidden shadow-sm">
         {/* Top Hero Portrait & Prev/Next Arrows matching ArtworkDetailView */}
         <div className="p-5 sm:p-8 pb-6 bg-[#EFE3C2]/70">
+          <div className="text-center mb-4">
+            <span className="inline-block px-4 py-1 rounded-full bg-[#DFD9B5] border border-[#B5A888] text-xs font-extrabold text-[#444D36]">
+              {copy.styleBadge(artist.movement)}
+            </span>
+          </div>
+
           <div className="flex items-center justify-between gap-2 sm:gap-5">
             <button
               type="button"
               onClick={handlePrev}
-              aria-label="هنرمند قبلی"
+              aria-label={copy.prevAria}
               className="p-2 rounded-full text-[#4D4438] hover:bg-[#DFD9B5] transition-colors shrink-0"
             >
-              <ChevronRight className="w-8 h-8" strokeWidth={2.6} />
+              {isRtl ? (
+                <ChevronRight className="w-8 h-8" strokeWidth={2.6} />
+              ) : (
+                <ChevronLeft className="w-8 h-8" strokeWidth={2.6} />
+              )}
             </button>
 
             <div className="w-[210px] sm:w-[240px] h-[250px] sm:h-[285px] mx-auto rounded-[18px] overflow-hidden border-2 border-[#C7BA97] shadow-md bg-[#E8DCC0]">
@@ -98,18 +116,24 @@ export function ArtistDetailView({
             <button
               type="button"
               onClick={handleNext}
-              aria-label="هنرمند بعدی"
+              aria-label={copy.nextAria}
               className="p-2 rounded-full text-[#4D4438] hover:bg-[#DFD9B5] transition-colors shrink-0"
             >
-              <ChevronLeft className="w-8 h-8" strokeWidth={2.6} />
+              {isRtl ? (
+                <ChevronLeft className="w-8 h-8" strokeWidth={2.6} />
+              ) : (
+                <ChevronRight className="w-8 h-8" strokeWidth={2.6} />
+              )}
             </button>
           </div>
 
           <div className="text-center mt-5">
             <h1 className="text-3xl font-black text-[#3E352B]">{artist.name}</h1>
-            <p className="text-sm font-bold text-[#6C5F4E] mt-1" dir="ltr">
-              {artist.englishName}
-            </p>
+            {lang === 'fa' && (
+              <p className="text-sm font-bold text-[#6C5F4E] mt-1" dir="ltr">
+                {artist.englishName}
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
               <span className="px-5 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]">
@@ -127,9 +151,9 @@ export function ArtistDetailView({
 
         <div className="border-t border-[#C4B793]" />
 
-        {/* Persian Biography */}
+        {/* Biography */}
         <div className="p-6 sm:px-10 sm:py-7 bg-[#F5E9C7]/85 space-y-3 text-sm sm:text-[15px] leading-[1.9] text-[#3E352B] text-justify">
-          <h2 className="text-xl font-black text-[#3E352B] mb-2">زندگی‌نامه و سبک هنری</h2>
+          <h2 className="text-xl font-black text-[#3E352B] mb-2">{copy.bioHeading}</h2>
           {artist.biography.map((para, pIdx) => (
             <p key={pIdx}>{para}</p>
           ))}
@@ -140,18 +164,18 @@ export function ArtistDetailView({
         {/* Artist Notable Works List */}
         <div className="p-6 sm:px-10 sm:py-7 bg-[#EFE3C2]/70">
           <h2 className="text-xl font-black text-[#3E352B] mb-4">
-            آثار برجسته {artist.name}
+            {copy.worksHeading(artist.name)}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {artist.works.map((work) => (
               <div
                 key={work.id}
-                className="relative group bg-[#EAE0C1] border border-[#C3B693] rounded-[14px] overflow-hidden text-right flex flex-col hover:-translate-y-0.5 hover:border-[#444D36] hover:shadow-md transition-all"
+                className="relative group bg-[#EAE0C1] border border-[#C3B693] rounded-[14px] overflow-hidden text-start flex flex-col hover:-translate-y-0.5 hover:border-[#444D36] hover:shadow-md transition-all"
               >
                 <button
                   type="button"
                   onClick={() => handleOpenWork(work)}
-                  className="w-full text-right flex flex-col focus:outline-none flex-1"
+                  className="w-full text-start flex flex-col focus:outline-none flex-1"
                 >
                   <div className="w-full h-[160px] overflow-hidden bg-[#D5C9A8]">
                     <img
@@ -174,7 +198,7 @@ export function ArtistDetailView({
                       {work.description.split('\n\n')[0]}
                     </p>
                     <div className="text-[11px] font-bold text-[#444D36] pt-1">
-                      {work.artworkId ? 'مطالعه داستان کامل اثر ←' : 'مطالعه داستان و جزئیات اثر ←'}
+                      {work.artworkId ? copy.readFullStory : copy.readDetails}
                     </div>
                   </div>
                 </button>
@@ -201,7 +225,7 @@ export function ArtistDetailView({
           aria-modal="true"
           aria-labelledby="work-preview-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-          onClick={() => setPreviewWork(null)}
+          onClick={() => setPreviewWorkId(null)}
         >
           <div
             className="relative w-full max-w-lg max-h-[88vh] overflow-y-auto bg-[#F5E9C7] border-2 border-[#9D9676] rounded-[24px] shadow-2xl"
@@ -211,10 +235,12 @@ export function ArtistDetailView({
               type="button"
               onClick={() => {
                 soundEngine.playTap();
-                setPreviewWork(null);
+                setPreviewWorkId(null);
               }}
-              aria-label="بستن پیش‌نمایش اثر"
-              className="sticky top-3 float-left ml-3 mt-3 z-10 p-1.5 rounded-full bg-[#F5E9C7]/95 text-[#3E352B] hover:bg-[#DFD9B5] shadow-xs"
+              aria-label={copy.closePreviewAria}
+              className={`sticky top-3 ${
+                isRtl ? 'float-left ml-3' : 'float-right mr-3'
+              } mt-3 z-10 p-1.5 rounded-full bg-[#F5E9C7]/95 text-[#3E352B] hover:bg-[#DFD9B5] shadow-xs`}
             >
               <X className="w-5 h-5" />
             </button>
@@ -229,7 +255,7 @@ export function ArtistDetailView({
               </div>
             </div>
 
-            <div className="p-5 sm:p-6 text-right space-y-2.5">
+            <div className="p-5 sm:p-6 text-start space-y-2.5">
               <h3 id="work-preview-title" className="text-xl font-black text-[#3E352B]">
                 {previewWork.title}
               </h3>

@@ -4,8 +4,13 @@ import { ARTISTS } from '../data/artists';
 import { ART_STYLES } from '../data/artStyles';
 import { ARTWORKS, FEATURED_IDS, HISTORY_IDS, getArtworkCardPosition } from '../data/artworks';
 import { QUIZ_LEVELS } from '../data/quizzes';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtStyle } from '../i18n/data/artStylesEn';
+import { localizeArtist } from '../i18n/data/artistsEn';
+import { localizeArtwork } from '../i18n/data/artworksEn';
+import { localizeQuizLevel } from '../i18n/data/gamesAndMovementsEn';
+import { UI_COPY, formatNumber } from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
-import { toPersianDigits } from '../utils/gameLogic';
 import { soundEngine } from '../utils/soundEngine';
 import type { AppView } from './Header';
 import { LikeButton } from './LikeButton';
@@ -34,19 +39,23 @@ export function HomeView({
   isLiked = () => false,
   onToggleLike = () => {}
 }: HomeViewProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].home;
+  const arrowForward = UI_COPY[lang].arrowForward;
+
   const [featuredIdx, setFeaturedIdx] = useState(0);
   const [historyIdx, setHistoryIdx] = useState(0);
 
-  const featuredArtworks = FEATURED_IDS.map(
-    (id) => ARTWORKS.find((a) => a.id === id) ?? ARTWORKS[0]
+  const featuredArtworks = FEATURED_IDS.map((id) =>
+    localizeArtwork(ARTWORKS.find((a) => a.id === id) ?? ARTWORKS[0], lang)
   );
   const current = featuredArtworks[featuredIdx];
   const prevArt =
     featuredArtworks[(featuredIdx - 1 + featuredArtworks.length) % featuredArtworks.length];
   const nextArt = featuredArtworks[(featuredIdx + 1) % featuredArtworks.length];
 
-  const historyArtworks = HISTORY_IDS.map(
-    (id) => ARTWORKS.find((a) => a.id === id) ?? ARTWORKS[0]
+  const historyArtworks = HISTORY_IDS.map((id) =>
+    localizeArtwork(ARTWORKS.find((a) => a.id === id) ?? ARTWORKS[0], lang)
   );
   const visibleHistoryArtworks = [0, 1, 2].map(
     (offset) => historyArtworks[(historyIdx + offset) % historyArtworks.length]
@@ -57,7 +66,7 @@ export function HomeView({
       {/* =======================================================
           HERO SECTION (matching website_62987e65.jpg)
          ======================================================= */}
-      <section aria-label="معرفی و آثار برگزیده" className="relative pt-3 pb-3">
+      <section aria-label={copy.heroSectionAria} className="relative pt-3 pb-3">
         <div
           dir="ltr"
           style={{
@@ -68,24 +77,24 @@ export function HomeView({
         >
           {/* Left Sage Capsule overlapping vertically just like the Illustrator layout */}
           <div
-            dir="rtl"
+            dir={isRtl ? 'rtl' : 'ltr'}
             style={{ backgroundColor: 'var(--ui-accent)' }}
             className="w-full max-w-[235px] md:w-[218px] md:min-h-[375px] shrink-0 text-white rounded-[115px] px-6 py-10 flex flex-col items-center justify-center text-center shadow-md md:-my-12 md:ml-1 z-10 transition-colors duration-1000"
           >
             <div className="w-[114px] h-[186px] overflow-hidden flex items-center justify-center mb-2">
               <img
                 src={resolveAssetUrl('/assets/aistudio/logo_c7a0e443.png')}
-                alt="آرت‌زی"
+                alt={UI_COPY[lang].siteName}
                 className="w-[218%] max-w-none shrink-0"
               />
             </div>
             <p className="text-[13.5px] leading-[1.85] font-semibold text-[#FAF8F0]">
-              جایی برای کشف داستان آثار هنری و تجربه‌ی دنیای شگفت‌انگیز هنر.
+              {copy.heroTagline}
             </p>
           </div>
 
           {/* Right/Center Stacked Featured Artwork Deck */}
-          <div dir="rtl" className="flex-1 w-full flex flex-col items-center">
+          <div dir={isRtl ? 'rtl' : 'ltr'} className="flex-1 w-full flex flex-col items-center">
             <div
               dir="ltr"
               className="relative w-full max-w-[620px] h-[200px] sm:h-[230px] flex items-center justify-center gap-0.5 sm:gap-2"
@@ -99,7 +108,7 @@ export function HomeView({
                     (featuredIdx - 1 + featuredArtworks.length) % featuredArtworks.length
                   );
                 }}
-                aria-label="اثر برگزیده قبلی"
+                aria-label={copy.prevFeaturedAria}
                 style={{ color: 'var(--ui-accent)' }}
                 className="p-1 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors shrink-0 z-30"
               >
@@ -116,7 +125,7 @@ export function HomeView({
                       (featuredIdx - 1 + featuredArtworks.length) % featuredArtworks.length
                     );
                   }}
-                  aria-label={`نمایش ${prevArt.title}`}
+                  aria-label={copy.showArtAria(prevArt.title)}
                   className="w-[78px] sm:w-[175px] h-[120px] sm:h-[160px] rounded-[10px] overflow-hidden border border-[#C7BA97] shadow-sm -mr-5 sm:-mr-9 opacity-90 hover:opacity-100 transition-all z-0"
                 >
                   <img
@@ -135,7 +144,7 @@ export function HomeView({
                       soundEngine.playTap();
                       onSelectArtwork(current.id);
                     }}
-                    aria-label={`مشاهده جزئیات ${current.title}`}
+                    aria-label={copy.inspectArtAria(current.title)}
                     className="relative block w-[144px] sm:w-[255px] h-[155px] sm:h-[205px] rounded-[12px] overflow-hidden border-2 border-[#EFE6CA] shadow-lg hover:scale-[1.02] transition-transform"
                   >
                     <img
@@ -162,7 +171,7 @@ export function HomeView({
                     soundEngine.playTap();
                     setFeaturedIdx((featuredIdx + 1) % featuredArtworks.length);
                   }}
-                  aria-label={`نمایش ${nextArt.title}`}
+                  aria-label={copy.showArtAria(nextArt.title)}
                   className="w-[78px] sm:w-[175px] h-[120px] sm:h-[160px] rounded-[10px] overflow-hidden border border-[#C7BA97] shadow-sm -ml-5 sm:-ml-9 opacity-90 hover:opacity-100 transition-all z-10"
                 >
                   <img
@@ -181,7 +190,7 @@ export function HomeView({
                   soundEngine.playTap();
                   setFeaturedIdx((featuredIdx + 1) % featuredArtworks.length);
                 }}
-                aria-label="اثر برگزیده بعدی"
+                aria-label={copy.nextFeaturedAria}
                 style={{ color: 'var(--ui-accent)' }}
                 className="p-1 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors shrink-0 z-30"
               >
@@ -210,8 +219,8 @@ export function HomeView({
                   style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                   className="inline-flex items-center gap-2 px-7 py-1.5 rounded-full text-sm font-bold transition-colors shadow-xs"
                 >
-                  <span>کاوش در اثر</span>
-                  <span aria-hidden="true">←</span>
+                  <span>{copy.exploreCta}</span>
+                  <span aria-hidden="true">{arrowForward}</span>
                 </button>
                 <LikeButton
                   artworkId={current.id}
@@ -223,7 +232,7 @@ export function HomeView({
               </div>
 
               {/* Pagination Dots */}
-              <div className="flex items-center justify-center gap-2 mt-3" role="tablist" aria-label="انتخاب اثر برگزیده">
+              <div className="flex items-center justify-center gap-2 mt-3" role="tablist" aria-label={copy.selectFeaturedAria}>
                 {featuredArtworks.map((art, i) => (
                   <button
                     key={art.id}
@@ -252,7 +261,7 @@ export function HomeView({
       <section aria-labelledby="section-history-title">
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 id="section-history-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black">
-            تاریخ هنر
+            {copy.historyTitle}
           </h2>
           <button
             type="button"
@@ -263,8 +272,8 @@ export function HomeView({
             style={{ color: 'var(--ui-accent)' }}
             className="text-xs sm:text-sm font-bold flex items-center gap-1 transition-colors"
           >
-            <span>مشاهده</span>
-            <span aria-hidden="true">←</span>
+            <span>{copy.viewAll}</span>
+            <span aria-hidden="true">{arrowForward}</span>
           </button>
         </div>
 
@@ -276,7 +285,7 @@ export function HomeView({
           className="border rounded-[22px] p-3 sm:p-5 backdrop-blur-[2px] transition-colors duration-1000"
         >
           <div className="flex items-center gap-1.5 sm:gap-3">
-            {/* Right Arrow in RTL (Previous set) */}
+            {/* Previous set */}
             <button
               type="button"
               onClick={() => {
@@ -285,11 +294,15 @@ export function HomeView({
                   (historyIdx - 3 + historyArtworks.length) % historyArtworks.length
                 );
               }}
-              aria-label="آثار قبلی تاریخ هنر"
+              aria-label={copy.prevHistoryAria}
               style={{ color: 'var(--ui-accent)' }}
               className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors shrink-0"
             >
-              <ChevronRight className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
+              {isRtl ? (
+                <ChevronRight className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
+              ) : (
+                <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
+              )}
             </button>
 
             <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -332,18 +345,22 @@ export function HomeView({
               ))}
             </div>
 
-            {/* Left Arrow in RTL (Next set) */}
+            {/* Next set */}
             <button
               type="button"
               onClick={() => {
                 soundEngine.playTap();
                 setHistoryIdx((historyIdx + 3) % historyArtworks.length);
               }}
-              aria-label="آثار بعدی تاریخ هنر"
+              aria-label={copy.nextHistoryAria}
               style={{ color: 'var(--ui-accent)' }}
               className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors shrink-0"
             >
-              <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
+              {isRtl ? (
+                <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
+              ) : (
+                <ChevronRight className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
+              )}
             </button>
           </div>
         </div>
@@ -355,7 +372,7 @@ export function HomeView({
       <section aria-labelledby="section-quizzes-title">
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 id="section-quizzes-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black">
-            آزمون‌ها
+            {copy.quizzesTitle}
           </h2>
           <button
             type="button"
@@ -366,13 +383,14 @@ export function HomeView({
             style={{ color: 'var(--ui-accent)' }}
             className="text-xs sm:text-sm font-bold flex items-center gap-1 transition-colors"
           >
-            <span>مشاهده</span>
-            <span aria-hidden="true">←</span>
+            <span>{copy.viewAll}</span>
+            <span aria-hidden="true">{arrowForward}</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {QUIZ_LEVELS.map((tier) => {
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          {QUIZ_LEVELS.map((baseTier) => {
+            const tier = localizeQuizLevel(baseTier, lang);
             const isUnlocked = tier.level <= maxUnlockedQuizLevel;
             return (
               <div
@@ -389,7 +407,7 @@ export function HomeView({
                   style={{ color: isUnlocked ? 'var(--ui-text-color)' : 'var(--ui-subtext)' }}
                   className="text-2xl font-black tabular-nums leading-none mb-1.5"
                 >
-                  {toPersianDigits(tier.level)}
+                  {formatNumber(tier.level, lang)}
                 </span>
                 <h3
                   style={{ color: isUnlocked ? 'var(--ui-text-color)' : 'var(--ui-subtext)' }}
@@ -414,11 +432,11 @@ export function HomeView({
                     style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                     className="px-7 py-1.5 rounded-full text-xs font-bold transition-colors"
                   >
-                    شروع
+                    {copy.quizStart}
                   </button>
                 ) : (
                   <div
-                    aria-label={`سطح ${tier.title} قفل است`}
+                    aria-label={copy.quizLockedAria(tier.title)}
                     style={{ color: 'var(--ui-subtext)' }}
                     className="w-8 h-8 rounded-full flex items-center justify-center"
                   >
@@ -437,7 +455,7 @@ export function HomeView({
       <section aria-labelledby="section-games-title">
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 id="section-games-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black">
-            بازی‌ها
+            {copy.gamesTitle}
           </h2>
           <button
             type="button"
@@ -448,8 +466,8 @@ export function HomeView({
             style={{ color: 'var(--ui-accent)' }}
             className="text-xs sm:text-sm font-bold flex items-center gap-1 transition-colors"
           >
-            <span>مشاهده</span>
-            <span aria-hidden="true">←</span>
+            <span>{copy.viewAll}</span>
+            <span aria-hidden="true">{arrowForward}</span>
           </button>
         </div>
 
@@ -464,7 +482,7 @@ export function HomeView({
             className="border rounded-[22px] py-9 px-4 flex flex-col items-center justify-center gap-4 hover:-translate-y-0.5 transition-all shadow-xs"
           >
             <Palette style={{ color: 'var(--ui-accent)' }} className="w-14 h-14" strokeWidth={1.6} />
-            <span style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">دست به قلم شو!</span>
+            <span style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{copy.gameColoring}</span>
           </button>
 
           <button
@@ -477,7 +495,7 @@ export function HomeView({
             className="border rounded-[22px] py-9 px-4 flex flex-col items-center justify-center gap-4 hover:-translate-y-0.5 transition-all shadow-xs"
           >
             <Search style={{ color: 'var(--ui-accent)' }} className="w-14 h-14" strokeWidth={1.6} />
-            <span style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">حدس بزن!</span>
+            <span style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{copy.gameGuess}</span>
           </button>
 
           <button
@@ -490,7 +508,7 @@ export function HomeView({
             className="border rounded-[22px] py-9 px-4 flex flex-col items-center justify-center gap-4 hover:-translate-y-0.5 transition-all shadow-xs"
           >
             <Puzzle style={{ color: 'var(--ui-accent)' }} className="w-14 h-14" strokeWidth={1.6} />
-            <span style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">جورچین</span>
+            <span style={{ color: 'var(--ui-text-color)' }} className="text-lg font-black">{copy.gameJigsaw}</span>
           </button>
         </div>
       </section>
@@ -501,7 +519,7 @@ export function HomeView({
       <section aria-labelledby="section-artists-title">
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 id="section-artists-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black">
-            هنرمندان
+            {copy.artistsTitle}
           </h2>
           <button
             type="button"
@@ -512,8 +530,8 @@ export function HomeView({
             style={{ color: 'var(--ui-accent)' }}
             className="text-xs sm:text-sm font-bold flex items-center gap-1 transition-colors"
           >
-            <span>مشاهده</span>
-            <span aria-hidden="true">←</span>
+            <span>{copy.viewAll}</span>
+            <span aria-hidden="true">{arrowForward}</span>
           </button>
         </div>
 
@@ -523,7 +541,8 @@ export function HomeView({
         >
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {HOME_ARTIST_PREVIEW_IDS.map((artistId) => {
-              const artist = ARTISTS.find((a) => a.id === artistId) ?? ARTISTS[0];
+              const baseArtist = ARTISTS.find((a) => a.id === artistId) ?? ARTISTS[0];
+              const artist = localizeArtist(baseArtist, lang);
               return (
                 <button
                   key={artist.id}
@@ -567,8 +586,8 @@ export function HomeView({
               style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
               className="inline-flex items-center gap-2 px-6 py-1.5 rounded-full text-xs font-bold transition-colors"
             >
-              <span>مشاهده همه {toPersianDigits(ARTISTS.length)} هنرمند</span>
-              <span aria-hidden="true">←</span>
+              <span>{copy.viewAllArtists(formatNumber(ARTISTS.length, lang))}</span>
+              <span aria-hidden="true">{arrowForward}</span>
             </button>
           </div>
         </div>
@@ -580,7 +599,7 @@ export function HomeView({
       <section aria-labelledby="section-styles-title">
         <div className="flex items-center justify-between mb-3 px-1">
           <h2 id="section-styles-title" style={{ color: 'var(--ui-text-color)' }} className="text-2xl font-black">
-            سبک‌های هنری
+            {copy.stylesTitle}
           </h2>
           <button
             type="button"
@@ -591,8 +610,8 @@ export function HomeView({
             style={{ color: 'var(--ui-accent)' }}
             className="text-xs sm:text-sm font-bold flex items-center gap-1 transition-colors"
           >
-            <span>مشاهده</span>
-            <span aria-hidden="true">←</span>
+            <span>{copy.viewAll}</span>
+            <span aria-hidden="true">{arrowForward}</span>
           </button>
         </div>
 
@@ -602,7 +621,8 @@ export function HomeView({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {HOME_STYLE_PREVIEW_IDS.map((styleId) => {
-              const styleItem = ART_STYLES.find((s) => s.id === styleId) ?? ART_STYLES[0];
+              const baseStyle = ART_STYLES.find((s) => s.id === styleId) ?? ART_STYLES[0];
+              const styleItem = localizeArtStyle(baseStyle, lang);
               return (
                 <button
                   key={styleItem.id}
@@ -616,16 +636,18 @@ export function HomeView({
                     }
                   }}
                   style={{ backgroundColor: 'var(--ui-card-bg)', borderColor: 'var(--ui-card-border)' }}
-                  className="group border rounded-[16px] p-4 text-right flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 hover:shadow-sm transition-all focus:outline-none"
+                  className="group border rounded-[16px] p-4 text-start flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 hover:shadow-sm transition-all focus:outline-none"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 style={{ color: 'var(--ui-text-color)' }} className="text-base font-black">
                         {styleItem.name}
                       </h3>
-                      <span dir="ltr" style={{ color: 'var(--ui-accent)' }} className="text-[11px] font-bold shrink-0">
-                        {styleItem.englishName}
-                      </span>
+                      {lang === 'fa' && (
+                        <span dir="ltr" style={{ color: 'var(--ui-accent)' }} className="text-[11px] font-bold shrink-0">
+                          {styleItem.englishName}
+                        </span>
+                      )}
                     </div>
                     <p style={{ color: 'var(--ui-subtext)' }} className="text-xs leading-relaxed line-clamp-2">
                       {styleItem.tagline}
@@ -633,10 +655,10 @@ export function HomeView({
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <span style={{ color: 'var(--ui-subtext)' }} className="text-[11px] font-semibold truncate">
-                      {toPersianDigits(styleItem.artists.length)} هنرمند برجسته
+                      {copy.styleNotableCount(formatNumber(styleItem.artists.length, lang))}
                     </span>
                     <span style={{ color: 'var(--ui-accent)' }} className="text-[11px] font-extrabold shrink-0">
-                      بررسی سبک ←
+                      {copy.exploreStyleCta}
                     </span>
                   </div>
                 </button>
@@ -654,8 +676,8 @@ export function HomeView({
               style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
               className="inline-flex items-center gap-2 px-6 py-1.5 rounded-full text-xs font-bold transition-colors"
             >
-              <span>مشاهده همه {toPersianDigits(ART_STYLES.length)} سبک هنری</span>
-              <span aria-hidden="true">←</span>
+              <span>{copy.viewAllStyles(formatNumber(ART_STYLES.length, lang))}</span>
+              <span aria-hidden="true">{arrowForward}</span>
             </button>
           </div>
         </div>

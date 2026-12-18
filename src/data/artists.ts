@@ -1,3 +1,5 @@
+import { ART_STYLES } from './artStyles';
+
 export interface ArtistNotableWork {
   id: string;
   artworkId?: string;
@@ -43,6 +45,7 @@ export function getPortraitObjectPosition(artistId: string): string {
   if (artistId === 'mir_sayyid_ali') return '54% 38%';
   if (artistId === 'reza_abbasi') return '47% 46%';
   if (artistId === 'muin_musavvir') return '49% 38%';
+  if (artistId === 'flavin') return '50% 50%';
   return '50% 18%';
 }
 
@@ -129,7 +132,7 @@ export function getNotableWorkCardPosition(workId: string): string {
   return NOTABLE_WORK_POSITIONS[workId] ?? '50% 50%';
 }
 
-export const ARTISTS: Artist[] = [
+const BASE_ARTISTS: Artist[] = [
   {
     id: 'van_gogh',
     name: 'وینسنت ون گوگ',
@@ -1787,3 +1790,86 @@ export const ARTISTS: Artist[] = [
     tags: ['معین مصور', 'نگارگری', 'نگارگری ایرانی', 'مکتب اصفهان', 'رضا عباسی', 'مینیاتور', 'Muin Musavvir']
   }
 ];
+
+function buildAddedStyleArtists(existingArtists: Artist[]): Artist[] {
+  const existingIds = new Set(existingArtists.map((a) => a.id));
+  const existingNames = new Set(existingArtists.map((a) => a.name.trim().toLowerCase()));
+  const existingEnglishNames = new Set(
+    existingArtists.map((a) => a.englishName.trim().toLowerCase())
+  );
+  const added: Artist[] = [];
+
+  for (const style of ART_STYLES) {
+    for (const profile of style.artists) {
+      if (profile.linkedArtistId && existingIds.has(profile.linkedArtistId)) {
+        continue;
+      }
+      if (!profile.portrait || !profile.fullBio?.length || !profile.keyWorks.length) {
+        continue;
+      }
+
+      const cleanId = profile.id.replace(/^st-/, '');
+      const normalizedName = profile.name.trim().toLowerCase();
+      const normalizedEnglish = profile.englishName.trim().toLowerCase();
+
+      if (
+        existingIds.has(cleanId) ||
+        existingNames.has(normalizedName) ||
+        existingEnglishNames.has(normalizedEnglish)
+      ) {
+        continue;
+      }
+
+      existingIds.add(cleanId);
+      existingNames.add(normalizedName);
+      existingEnglishNames.add(normalizedEnglish);
+
+      const biography = [
+        ...profile.fullBio,
+        ...(profile.contribution ? [profile.contribution] : [])
+      ];
+
+      const works: ArtistNotableWork[] = profile.keyWorks
+        .filter((work) => Boolean(work.image))
+        .map((work, wIdx) => ({
+          id: `${cleanId}-work-${wIdx + 1}`,
+          title: work.title,
+          year: work.year,
+          medium: work.medium ?? '',
+          museum: work.museum ?? '',
+          image: work.image ?? '',
+          description: work.description
+            ? `${work.note}\n\n${work.description}`
+            : work.note
+        }));
+
+      if (!works.length) continue;
+
+      added.push({
+        id: cleanId,
+        name: profile.name,
+        englishName: profile.englishName,
+        lifespan: profile.lifespan,
+        origin: profile.origin,
+        movement: style.name,
+        portrait: profile.portrait,
+        summary: profile.bio,
+        biography,
+        works,
+        tags: [
+          profile.name,
+          profile.englishName,
+          style.name,
+          style.englishName,
+          profile.origin,
+          ...works.map((w) => w.title)
+        ]
+      });
+    }
+  }
+
+  return added;
+}
+
+export const ARTISTS: Artist[] = [...BASE_ARTISTS, ...buildAddedStyleArtists(BASE_ARTISTS)];
+

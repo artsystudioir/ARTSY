@@ -3,7 +3,6 @@ import {
   Heart,
   Lock,
   LogOut,
-  Mail,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -14,11 +13,23 @@ import {
   Bookmark,
   Award,
   Users,
-  Check,
   Trash2,
   Music
 } from 'lucide-react';
 import { ARTWORKS } from '../data/artworks';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeArtwork } from '../i18n/data/artworksEn';
+import { localizeMusicTrack } from '../i18n/data/gamesAndMovementsEn';
+import {
+  UI_COPY,
+  formatNumber,
+  formatQuizRecordDate,
+  localizeCuratedAvatar,
+  translateAuthError,
+  translateMusicError,
+  translateQuizHistoryTitle,
+  translateUserBio
+} from '../i18n/ui';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   CURATED_AVATARS,
@@ -29,13 +40,11 @@ import {
   refreshAdminAuthToken,
   registerUser,
   switchUser,
-  toggleArchiveArtwork,
   updateUserProfile,
   type PublicUser
 } from '../utils/auth';
 import { canDeleteMusicTrack, type MusicTrack } from '../utils/musicStorage';
 import { soundEngine } from '../utils/soundEngine';
-import { toPersianDigits } from '../utils/gameLogic';
 
 interface AuthModalProps {
   open: boolean;
@@ -62,6 +71,9 @@ export function AuthModal({
   onDeleteTrack = () => {},
   initialTab = 'signin'
 }: AuthModalProps) {
+  const { lang, isRtl } = useLanguage();
+  const copy = UI_COPY[lang].auth;
+
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>(
     initialTab === 'signup' ? 'signup' : 'signin'
   );
@@ -95,7 +107,9 @@ export function AuthModal({
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successState, setSuccessState] = useState<
+    { type: 'profileUpdated' } | { type: 'switched'; name: string } | null
+  >(null);
   const [pendingDeleteTrackId, setPendingDeleteTrackId] = useState<string | null>(null);
   const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
   const [adminConfirmError, setAdminConfirmError] = useState<string | null>(null);
@@ -104,7 +118,7 @@ export function AuthModal({
   useEffect(() => {
     if (!open) return;
     setErrorMessage(null);
-    setSuccessMessage(null);
+    setSuccessState(null);
     setPendingDeleteTrackId(null);
     setAdminConfirmPassword('');
     setAdminConfirmError(null);
@@ -183,7 +197,7 @@ export function AuthModal({
     e.preventDefault();
     if (!currentUser) return;
     setErrorMessage(null);
-    setSuccessMessage(null);
+    setSuccessState(null);
     soundEngine.playTap();
 
     const res = updateUserProfile(currentUser.id, {
@@ -194,8 +208,8 @@ export function AuthModal({
 
     if (res.success && res.user) {
       onUserChange(res.user);
-      setSuccessMessage('اطلاعات کاربری با موفقیت به‌روزرسانی شد.');
-      setTimeout(() => setSuccessMessage(null), 3500);
+      setSuccessState({ type: 'profileUpdated' });
+      setTimeout(() => setSuccessState(null), 3500);
     } else {
       soundEngine.playWrong();
       setErrorMessage(res.error || 'خطایی در به‌روزرسانی پروفایل رخ داد.');
@@ -218,8 +232,8 @@ export function AuthModal({
       setEditBio(res.user.bio);
       setEditAvatar(res.user.avatar);
       setProfileTab('favorites');
-      setSuccessMessage(`حساب کاربری به «${res.user.displayName}» تغییر یافت.`);
-      setTimeout(() => setSuccessMessage(null), 3000);
+      setSuccessState({ type: 'switched', name: res.user.displayName });
+      setTimeout(() => setSuccessState(null), 3000);
     }
   };
 
@@ -250,15 +264,25 @@ export function AuthModal({
   };
 
   const favoriteArtworks = currentUser
-    ? ARTWORKS.filter((art) => (currentUser.favorites || []).includes(art.id))
+    ? ARTWORKS.filter((art) => (currentUser.favorites || []).includes(art.id)).map((art) =>
+        localizeArtwork(art, lang)
+      )
     : [];
 
   const archivedArtworks = currentUser
-    ? ARTWORKS.filter((art) => (currentUser.archive || []).includes(art.id))
+    ? ARTWORKS.filter((art) => (currentUser.archive || []).includes(art.id)).map((art) =>
+        localizeArtwork(art, lang)
+      )
     : [];
 
   const storedUsers = getStoredUsers();
   const uploadedTracks = tracks.filter((t) => !t.isBuiltIn);
+
+  const renderedSuccessMessage = successState
+    ? successState.type === 'profileUpdated'
+      ? copy.profileUpdatedSuccess
+      : copy.accountSwitchedSuccess(successState.name)
+    : null;
 
   return (
     <div
@@ -273,7 +297,7 @@ export function AuthModal({
           backgroundColor: 'var(--art-frame-bg, #FBF4E2)',
           borderColor: 'var(--art-frame-border, #9D9676)'
         }}
-        className="relative w-full max-w-2xl max-h-[92vh] border-2 rounded-[28px] p-5 sm:p-7 shadow-2xl backdrop-blur-md overflow-y-auto transition-colors duration-1000 flex flex-col text-right"
+        className="relative w-full max-w-2xl max-h-[92vh] border-2 rounded-[28px] p-5 sm:p-7 shadow-2xl backdrop-blur-md overflow-y-auto transition-colors duration-1000 flex flex-col text-start"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
@@ -283,9 +307,11 @@ export function AuthModal({
             soundEngine.playTap();
             onClose();
           }}
-          aria-label="بستن پنجره کاربری"
+          aria-label={copy.closeModalAria}
           style={{ color: 'var(--ui-accent)' }}
-          className="absolute top-4 left-4 p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors z-20"
+          className={`absolute top-4 ${
+            isRtl ? 'left-4' : 'right-4'
+          } p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors z-20`}
         >
           <X className="w-5 h-5" />
         </button>
@@ -314,7 +340,7 @@ export function AuthModal({
                 />
               </div>
 
-              <div className="flex-1 text-center sm:text-right min-w-0">
+              <div className="flex-1 text-center sm:text-start min-w-0">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                   <h2
                     id="auth-modal-title"
@@ -326,12 +352,12 @@ export function AuthModal({
                   {currentUser.role === 'admin' ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-900 border border-amber-400">
                       <ShieldCheck className="w-3 h-3 text-amber-700" />
-                      مدیر آرت‌زی
+                      {copy.roleAdmin}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-600/15 text-emerald-900 border border-emerald-400">
                       <Sparkles className="w-3 h-3 text-emerald-700" />
-                      کاربر هنر‌دوست
+                      {copy.roleUser}
                     </span>
                   )}
                 </div>
@@ -342,7 +368,7 @@ export function AuthModal({
 
                 {currentUser.bio && (
                   <p style={{ color: 'var(--ui-text-color)' }} className="text-xs mt-2 line-clamp-2">
-                    {currentUser.bio}
+                    {translateUserBio(currentUser.bio, lang)}
                   </p>
                 )}
               </div>
@@ -353,7 +379,7 @@ export function AuthModal({
               className="flex flex-wrap items-center justify-start gap-1.5 sm:gap-2 border-b pb-3 mb-5"
               style={{ borderColor: 'var(--ui-card-border, #C3B693)' }}
               role="tablist"
-              aria-label="بخش‌های حساب کاربری"
+              aria-label={copy.tabsAria}
             >
               <button
                 type="button"
@@ -370,9 +396,9 @@ export function AuthModal({
                 }`}
               >
                 <Heart className="w-3.5 h-3.5 fill-current" />
-                <span>علاقه‌مندی‌ها</span>
+                <span>{copy.tabFavorites}</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15">
-                  {toPersianDigits(currentUser.favorites.length)}
+                  {formatNumber(currentUser.favorites.length, lang)}
                 </span>
               </button>
 
@@ -391,9 +417,9 @@ export function AuthModal({
                 }`}
               >
                 <Bookmark className="w-3.5 h-3.5 fill-current" />
-                <span>آرشیو</span>
+                <span>{copy.tabArchive}</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15">
-                  {toPersianDigits((currentUser.archive || []).length)}
+                  {formatNumber((currentUser.archive || []).length, lang)}
                 </span>
               </button>
 
@@ -412,9 +438,9 @@ export function AuthModal({
                 }`}
               >
                 <Award className="w-3.5 h-3.5" />
-                <span>آزمون‌ها</span>
+                <span>{copy.tabQuizzes}</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15">
-                  {toPersianDigits((currentUser.completedQuizzes || []).length)}
+                  {formatNumber((currentUser.completedQuizzes || []).length, lang)}
                 </span>
               </button>
 
@@ -433,7 +459,7 @@ export function AuthModal({
                 }`}
               >
                 <UserIcon className="w-3.5 h-3.5" />
-                <span>ویرایش پروفایل</span>
+                <span>{copy.tabEdit}</span>
               </button>
 
               <button
@@ -451,7 +477,7 @@ export function AuthModal({
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>تغییر حساب</span>
+                <span>{copy.tabAccounts}</span>
               </button>
 
               {currentUser.role === 'admin' && (
@@ -470,7 +496,7 @@ export function AuthModal({
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>مدیریت</span>
+                  <span>{copy.tabAdmin}</span>
                 </button>
               )}
             </div>
@@ -488,14 +514,14 @@ export function AuthModal({
                   >
                     <Heart className="w-10 h-10 mx-auto text-[#C23B22]" strokeWidth={1.8} />
                     <h3 style={{ color: 'var(--ui-text-color)' }} className="text-base font-bold">
-                      هنوز تابلویی را به علاقه‌مندی‌های خود اضافه نکرده‌اید
+                      {copy.favEmptyTitle}
                     </h3>
                     <p style={{ color: 'var(--ui-subtext)' }} className="text-xs leading-relaxed max-w-sm mx-auto">
-                      در هنگام گشت‌وگذار در آثار، با کلیک بر روی نشان قلب در کنار تابلوها، آن‌ها را در این لیست ذخیره کنید.
+                      {copy.favEmptyDesc}
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pe-1">
                     {favoriteArtworks.map((art) => (
                       <div
                         key={art.id}
@@ -528,15 +554,15 @@ export function AuthModal({
                               style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                               className="text-[11px] font-bold px-3 py-1 rounded-full transition-colors"
                             >
-                              کاوش اثر ←
+                              {copy.exploreArt}
                             </button>
                             <button
                               type="button"
                               onClick={() => onToggleLike(art.id)}
-                              aria-label={`حذف ${art.title} از علاقه‌مندی‌ها`}
+                              aria-label={copy.removeFavAria(art.title)}
                               className="text-[11px] text-[#C23B22] hover:underline font-bold transition-colors"
                             >
-                              حذف
+                              {copy.remove}
                             </button>
                           </div>
                         </div>
@@ -560,14 +586,14 @@ export function AuthModal({
                   >
                     <Bookmark className="w-10 h-10 mx-auto text-[#444D36]" strokeWidth={1.8} />
                     <h3 style={{ color: 'var(--ui-text-color)' }} className="text-base font-bold">
-                      هنوز تابلویی در آرشیو شما ذخیره نشده است
+                      {copy.archiveEmptyTitle}
                     </h3>
                     <p style={{ color: 'var(--ui-subtext)' }} className="text-xs leading-relaxed max-w-sm mx-auto">
-                      در صفحه کاوش هر تابلو با زدن دکمه «افزودن به آرشیو»، شاهکارهای مورد نظر خود را در این بخش سازماندهی کنید.
+                      {copy.archiveEmptyDesc}
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pe-1">
                     {archivedArtworks.map((art) => (
                       <div
                         key={art.id}
@@ -600,7 +626,7 @@ export function AuthModal({
                               style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                               className="text-[11px] font-bold px-3 py-1 rounded-full transition-colors"
                             >
-                              کاوش اثر ←
+                              {copy.exploreArt}
                             </button>
                             <button
                               type="button"
@@ -608,10 +634,10 @@ export function AuthModal({
                                 soundEngine.playTap();
                                 onToggleArchive(art.id);
                               }}
-                              aria-label={`حذف ${art.title} از آرشیو`}
+                              aria-label={copy.removeArchiveAria(art.title)}
                               className="text-[11px] text-[#7A6D59] hover:text-[#3E352B] font-bold transition-colors"
                             >
-                              حذف از آرشیو
+                              {copy.removeFromArchive}
                             </button>
                           </div>
                         </div>
@@ -635,14 +661,14 @@ export function AuthModal({
                   >
                     <Award className="w-10 h-10 mx-auto text-[#7A6D59]" strokeWidth={1.8} />
                     <h3 style={{ color: 'var(--ui-text-color)' }} className="text-base font-bold">
-                      هنوز آزمونی را به پایان نرسانده‌اید
+                      {copy.quizEmptyTitle}
                     </h3>
                     <p style={{ color: 'var(--ui-subtext)' }} className="text-xs leading-relaxed max-w-sm mx-auto">
-                      به بخش آزمون‌های هنری سر بزنید، اطلاعات خود را بیازمایید و نتایج آن در کارنامه پایدار شما ثبت خواهد شد.
+                      {copy.quizEmptyDesc}
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                  <div className="space-y-2.5 max-h-[380px] overflow-y-auto pe-1">
                     {currentUser.completedQuizzes.map((quiz, qIdx) => (
                       <div
                         key={qIdx}
@@ -656,15 +682,15 @@ export function AuthModal({
                           <div className="text-2xl">{quiz.passed ? '🏆' : '🎨'}</div>
                           <div className="min-w-0">
                             <h4 style={{ color: 'var(--ui-text-color)' }} className="font-black text-sm truncate">
-                              {quiz.levelTitle}
+                              {translateQuizHistoryTitle(quiz.level, quiz.levelTitle, lang)}
                             </h4>
                             <p style={{ color: 'var(--ui-subtext)' }} className="text-xs mt-0.5">
-                              تاریخ ثبت: {quiz.date}
+                              {copy.quizDateLabel(formatQuizRecordDate(quiz.date, lang))}
                             </p>
                           </div>
                         </div>
 
-                        <div className="text-left shrink-0">
+                        <div className="text-end shrink-0">
                           <div
                             className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold ${
                               quiz.passed
@@ -672,10 +698,13 @@ export function AuthModal({
                                 : 'bg-amber-600/20 text-amber-900 border border-amber-400'
                             }`}
                           >
-                            {quiz.passed ? 'قبول شده' : 'نیاز به تلاش'}
+                            {quiz.passed ? copy.quizPassed : copy.quizNeedsWork}
                           </div>
                           <div style={{ color: 'var(--ui-text-color)' }} className="text-xs font-extrabold mt-1 text-center">
-                            {toPersianDigits(quiz.score)} از {toPersianDigits(quiz.total)}
+                            {copy.quizScoreLine(
+                              formatNumber(quiz.score, lang),
+                              formatNumber(quiz.total, lang)
+                            )}
                           </div>
                         </div>
                       </div>
@@ -693,34 +722,37 @@ export function AuthModal({
                     style={{ color: 'var(--ui-text-color)' }}
                     className="block text-xs font-bold mb-2"
                   >
-                    انتخاب عکس پروفایل هنری یا بارگذاری تصویر شخصی:
+                    {copy.editAvatarLabel}
                   </label>
 
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-3">
-                    {CURATED_AVATARS.map((avatar) => (
-                      <button
-                        key={avatar.id}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playTap();
-                          setEditAvatar(avatar.url);
-                        }}
-                        className={`relative rounded-xl p-1 border-2 transition-all flex flex-col items-center ${
-                          editAvatar === avatar.url
-                            ? 'border-emerald-600 bg-emerald-500/10 scale-105'
-                            : 'border-transparent hover:border-[var(--ui-card-border)]'
-                        }`}
-                      >
-                        <img
-                          src={resolveAssetUrl(avatar.url)}
-                          alt={avatar.name}
-                          className="w-12 h-12 rounded-full object-cover border"
-                        />
-                        <span style={{ color: 'var(--ui-text-color)' }} className="text-[10px] font-bold truncate mt-1 w-full text-center">
-                          {avatar.name}
-                        </span>
-                      </button>
-                    ))}
+                    {CURATED_AVATARS.map((rawAvatar) => {
+                      const avatar = localizeCuratedAvatar(rawAvatar, lang);
+                      return (
+                        <button
+                          key={avatar.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTap();
+                            setEditAvatar(avatar.url);
+                          }}
+                          className={`relative rounded-xl p-1 border-2 transition-all flex flex-col items-center ${
+                            editAvatar === avatar.url
+                              ? 'border-emerald-600 bg-emerald-500/10 scale-105'
+                              : 'border-transparent hover:border-[var(--ui-card-border)]'
+                          }`}
+                        >
+                          <img
+                            src={resolveAssetUrl(avatar.url)}
+                            alt={avatar.name}
+                            className="w-12 h-12 rounded-full object-cover border"
+                          />
+                          <span style={{ color: 'var(--ui-text-color)' }} className="text-[10px] font-bold truncate mt-1 w-full text-center">
+                            {avatar.name}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -735,7 +767,7 @@ export function AuthModal({
                       className="border rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-2 hover:bg-black/5 transition-colors"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      بارگذاری تصویر دلخواه از دستگاه
+                      {copy.uploadDevicePhoto}
                     </button>
                     <input
                       ref={fileInputRef}
@@ -753,7 +785,7 @@ export function AuthModal({
                     style={{ color: 'var(--ui-text-color)' }}
                     className="block text-xs font-bold mb-1"
                   >
-                    نام نمایشی:
+                    {copy.displayNameLabel}
                   </label>
                   <input
                     id="edit-display-name"
@@ -777,7 +809,7 @@ export function AuthModal({
                     style={{ color: 'var(--ui-text-color)' }}
                     className="block text-xs font-bold mb-1"
                   >
-                    درباره من / بیوگرافی هنری:
+                    {copy.bioLabel}
                   </label>
                   <textarea
                     id="edit-bio"
@@ -794,17 +826,17 @@ export function AuthModal({
                   />
                 </div>
 
-                {successMessage && (
+                {renderedSuccessMessage && (
                   <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-100 p-2.5 rounded-xl border border-emerald-300">
                     <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span>{successMessage}</span>
+                    <span>{renderedSuccessMessage}</span>
                   </div>
                 )}
 
                 {errorMessage && (
                   <div className="flex items-center gap-2 text-xs font-bold text-rose-800 bg-rose-100 p-2.5 rounded-xl border border-rose-300">
                     <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
-                    <span>{errorMessage}</span>
+                    <span>{translateAuthError(errorMessage, lang)}</span>
                   </div>
                 )}
 
@@ -814,7 +846,7 @@ export function AuthModal({
                     style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                     className="flex-1 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-colors"
                   >
-                    ذخیره تغییرات پروفایل
+                    {copy.saveProfileChanges}
                   </button>
                 </div>
               </form>
@@ -824,10 +856,10 @@ export function AuthModal({
             {profileTab === 'accounts' && (
               <div className="space-y-4">
                 <div className="text-xs font-bold text-[var(--ui-text-color)]">
-                  حساب‌های ذخیره‌شده بر روی این مرورگر:
+                  {copy.accountsSavedHeading}
                 </div>
 
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-56 overflow-y-auto pe-1">
                   {storedUsers.map((u) => {
                     const isActive = u.id === currentUser.id;
                     return (
@@ -854,7 +886,7 @@ export function AuthModal({
                               </span>
                               {isActive && (
                                 <span className="text-[10px] bg-emerald-600 text-white font-bold px-1.5 py-0.2 rounded-full">
-                                  فعال
+                                  {copy.activeBadge}
                                 </span>
                               )}
                             </div>
@@ -871,7 +903,7 @@ export function AuthModal({
                             style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                             className="text-xs font-bold px-3 py-1 rounded-full hover:opacity-90 transition-opacity"
                           >
-                            ورود به این حساب ←
+                            {copy.switchToAccount}
                           </button>
                         )}
                       </div>
@@ -895,7 +927,7 @@ export function AuthModal({
                     }}
                     className="border rounded-xl py-2 px-3 text-xs font-bold hover:bg-black/5 transition-colors flex-1 text-center"
                   >
-                    + ورود با حسابی دیگر
+                    {copy.signInAnother}
                   </button>
                   <button
                     type="button"
@@ -908,7 +940,7 @@ export function AuthModal({
                     style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                     className="rounded-xl py-2 px-3 text-xs font-bold hover:opacity-90 transition-opacity flex-1 text-center"
                   >
-                    + ایجاد حساب کاربری جدید
+                    {copy.createNewAccountBtn}
                   </button>
                 </div>
               </div>
@@ -919,25 +951,23 @@ export function AuthModal({
               <div className="space-y-4">
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs space-y-2 text-amber-950">
                   <div className="flex items-center justify-between">
-                    <span className="font-black text-sm">پنل مدیریت و نظارت آرت‌زی</span>
+                    <span className="font-black text-sm">{copy.adminPanelTitle}</span>
                     <span className="bg-amber-200 px-2.5 py-0.5 rounded-full font-bold">
-                      ادمین: {currentUser.displayName}
+                      {copy.adminBadge(currentUser.displayName)}
                     </span>
                   </div>
-                  <p className="text-amber-800 leading-relaxed">
-                    مشاهده کاربران ثبت‌نام‌شده و مدیریت ترانه‌های بارگذاری‌شده توسط کاربران. تمامی حساب‌های کاربری، اطلاعات ذخیره‌شده و ترانه‌های پیش‌فرض سایت محفوظ می‌مانند و حذف محتوا فقط با انتخاب دستی ادمین انجام می‌شود.
-                  </p>
+                  <p className="text-amber-800 leading-relaxed">{copy.adminPanelDesc}</p>
                   <div className="grid grid-cols-2 gap-2 pt-2">
                     <div className="bg-white p-2.5 rounded-xl border border-amber-100 text-center">
-                      <div className="text-xs text-amber-700">کاربران ثبت‌نام‌شده</div>
+                      <div className="text-xs text-amber-700">{copy.registeredUsersStat}</div>
                       <div className="text-lg font-black mt-0.5">
-                        {toPersianDigits(storedUsers.length)}
+                        {formatNumber(storedUsers.length, lang)}
                       </div>
                     </div>
                     <div className="bg-white p-2.5 rounded-xl border border-amber-100 text-center">
-                      <div className="text-xs text-amber-700">محتوای بارگذاری‌شده</div>
+                      <div className="text-xs text-amber-700">{copy.uploadedTracksStat}</div>
                       <div className="text-lg font-black mt-0.5">
-                        {toPersianDigits(uploadedTracks.length)}
+                        {formatNumber(uploadedTracks.length, lang)}
                       </div>
                     </div>
                   </div>
@@ -947,14 +977,14 @@ export function AuthModal({
                 <div className="space-y-2">
                   <div className="text-xs font-black text-[#4D4438] flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-amber-800" />
-                    <span>کاربران ثبت‌نام‌شده ({toPersianDigits(storedUsers.length)}):</span>
+                    <span>{copy.registeredUsersList(formatNumber(storedUsers.length, lang))}</span>
                   </div>
                   {storedUsers.length === 0 ? (
                     <div className="bg-black/5 rounded-xl p-3 text-xs text-[#6C5F4E] text-center">
-                      هنوز کاربری در این مرورگر ثبت‌نام نکرده است.
+                      {copy.noUsersRegistered}
                     </div>
                   ) : (
-                    <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                    <div className="max-h-40 overflow-y-auto space-y-1.5 pe-1">
                       {storedUsers.map((u) => (
                         <div
                           key={u.id}
@@ -978,7 +1008,10 @@ export function AuthModal({
                             </div>
                           </div>
                           <div className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/10 shrink-0">
-                            {toPersianDigits(u.favorites.length)} پسند · {toPersianDigits(u.completedQuizzes.length)} آزمون
+                            {copy.userStatsBadge(
+                              formatNumber(u.favorites.length, lang),
+                              formatNumber(u.completedQuizzes.length, lang)
+                            )}
                           </div>
                         </div>
                       ))}
@@ -990,68 +1023,71 @@ export function AuthModal({
                 <div className="space-y-2">
                   <div className="text-xs font-black text-[#4D4438] flex items-center gap-1.5">
                     <Music className="w-4 h-4 text-amber-800" />
-                    <span>ترانه‌ها و محتوای بارگذاری‌شده ({toPersianDigits(uploadedTracks.length)}):</span>
+                    <span>{copy.uploadedTracksList(formatNumber(uploadedTracks.length, lang))}</span>
                   </div>
                   {uploadedTracks.length === 0 ? (
                     <div className="bg-black/5 rounded-xl p-3 text-xs text-[#6C5F4E] text-center">
-                      هنوز محتوا یا ترانه‌ای توسط کاربران یا ادمین بارگذاری نشده است.
+                      {copy.noUploadedTracks}
                     </div>
                   ) : (
-                    <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
-                      {uploadedTracks.map((track) => (
-                        <div
-                          key={track.id}
-                          data-testid={`admin-track-row-${track.id}`}
-                          className="bg-black/5 border border-black/10 p-2.5 rounded-xl flex items-center justify-between gap-3 text-xs"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <img
-                              src={resolveAssetUrl(track.coverUrl)}
-                              alt={track.title}
-                              className="w-11 h-11 rounded-lg object-cover border border-black/15 shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="font-black text-[#3E352B] truncate">
-                                {track.title}
-                              </div>
-                              <div className="text-[11px] text-[#6C5F4E] truncate">
-                                {track.artist}
-                              </div>
-                              <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#5C5040]">
-                                <img
-                                  src={resolveAssetUrl(track.uploaderAvatar)}
-                                  alt=""
-                                  className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
-                                />
-                                <span className="truncate">
-                                  {track.uploadedByAdmin
-                                    ? `آپلود شده توسط ادمین (${track.uploaderName})`
-                                    : `آپلودکننده: ${track.uploaderName}`}
-                                </span>
+                    <div className="max-h-52 overflow-y-auto space-y-2 pe-1">
+                      {uploadedTracks.map((rawTrack) => {
+                        const track = localizeMusicTrack(rawTrack, lang);
+                        return (
+                          <div
+                            key={track.id}
+                            data-testid={`admin-track-row-${track.id}`}
+                            className="bg-black/5 border border-black/10 p-2.5 rounded-xl flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <img
+                                src={resolveAssetUrl(track.coverUrl)}
+                                alt={track.title}
+                                className="w-11 h-11 rounded-lg object-cover border border-black/15 shrink-0"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="font-black text-[#3E352B] truncate">
+                                  {track.title}
+                                </div>
+                                <div className="text-[11px] text-[#6C5F4E] truncate">
+                                  {track.artist}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#5C5040]">
+                                  <img
+                                    src={resolveAssetUrl(track.uploaderAvatar)}
+                                    alt=""
+                                    className="w-3.5 h-3.5 rounded-full object-cover shrink-0"
+                                  />
+                                  <span className="truncate">
+                                    {track.uploadedByAdmin
+                                      ? copy.uploadedByAdminTrack(track.uploaderName)
+                                      : copy.uploadedByUserTrack(track.uploaderName)}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                          </div>
 
-                          {canDeleteMusicTrack(track, isAdmin(currentUser)) && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                soundEngine.playTap();
-                                const ok = await onDeleteTrack(track.id);
-                                if (ok === false) {
-                                  setPendingDeleteTrackId(track.id);
-                                  setAdminConfirmError(null);
-                                }
-                              }}
-                              aria-label={`حذف محتوای ${track.title}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700 transition-colors shrink-0"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>حذف</span>
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                            {canDeleteMusicTrack(rawTrack, isAdmin(currentUser)) && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  soundEngine.playTap();
+                                  const ok = await onDeleteTrack(track.id);
+                                  if (ok === false) {
+                                    setPendingDeleteTrackId(track.id);
+                                    setAdminConfirmError(null);
+                                  }
+                                }}
+                                aria-label={copy.deleteContentAria(track.title)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700 transition-colors shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>{copy.deleteBtn}</span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -1074,14 +1110,14 @@ export function AuthModal({
                       className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2 text-xs"
                     >
                       <div className="font-bold text-amber-950">
-                        برای تأیید حذف از فهرست اشتراکی، رمز عبور ادمین را وارد کنید:
+                        {UI_COPY[lang].music.deleteConfirmPrompt}
                       </div>
                       <div className="flex items-center gap-2">
                         <input
                           type="password"
                           value={adminConfirmPassword}
                           onChange={(e) => setAdminConfirmPassword(e.target.value)}
-                          placeholder="رمز عبور ادمین"
+                          placeholder={UI_COPY[lang].music.adminPasswordPlaceholder}
                           required
                           className="flex-1 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-[#3E352B]"
                         />
@@ -1089,7 +1125,7 @@ export function AuthModal({
                           type="submit"
                           className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
                         >
-                          تأیید حذف
+                          {UI_COPY[lang].music.confirmDelete}
                         </button>
                         <button
                           type="button"
@@ -1100,11 +1136,13 @@ export function AuthModal({
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-black/10 text-[#3E352B] font-bold"
                         >
-                          انصراف
+                          {UI_COPY[lang].music.cancel}
                         </button>
                       </div>
                       {adminConfirmError && (
-                        <div className="text-rose-700 font-bold">{adminConfirmError}</div>
+                        <div className="text-rose-700 font-bold">
+                          {translateMusicError(adminConfirmError, lang)}
+                        </div>
                       )}
                     </form>
                   )}
@@ -1120,7 +1158,7 @@ export function AuthModal({
                 className="flex items-center gap-1.5 text-xs font-bold text-[#C23B22] hover:underline transition-colors"
               >
                 <LogOut className="w-4 h-4" />
-                <span>خروج از حساب</span>
+                <span>{copy.signOut}</span>
               </button>
 
               <button
@@ -1129,7 +1167,7 @@ export function AuthModal({
                 style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                 className="px-5 py-1.5 rounded-full text-xs font-bold transition-colors"
               >
-                بستن
+                {copy.close}
               </button>
             </div>
           </div>
@@ -1151,12 +1189,10 @@ export function AuthModal({
                 style={{ color: 'var(--ui-text-color)' }}
                 className="text-2xl font-black"
               >
-                {authMode === 'signin' ? 'ورود به حساب کاربری' : 'ساخت حساب کاربری جدید'}
+                {authMode === 'signin' ? copy.signInTitle : copy.signUpTitle}
               </h2>
               <p style={{ color: 'var(--ui-subtext)' }} className="text-xs mt-1">
-                {authMode === 'signin'
-                  ? 'برای مشاهده علاقه‌مندی‌ها، آرشیو و ذخیره کارنامه خود وارد شوید'
-                  : 'بدون نیاز به ایمیل: با نام کاربری و رمز عبور دلخواه به آرت‌زی بپیوندید'}
+                {authMode === 'signin' ? copy.signInSubtitle : copy.signUpSubtitle}
               </p>
             </div>
 
@@ -1181,7 +1217,7 @@ export function AuthModal({
                     : 'text-[var(--ui-text-color)] hover:bg-black/5'
                 }`}
               >
-                ورود به حساب
+                {copy.signInTab}
               </button>
 
               <button
@@ -1197,7 +1233,7 @@ export function AuthModal({
                     : 'text-[var(--ui-text-color)] hover:bg-black/5'
                 }`}
               >
-                ایجاد حساب جدید
+                {copy.signUpTab}
               </button>
             </div>
 
@@ -1208,7 +1244,7 @@ export function AuthModal({
                 {storedUsers.length > 0 && (
                   <div className="mb-4 pb-3 border-b border-[var(--ui-card-border)]">
                     <div className="text-xs font-bold text-[var(--ui-text-color)] mb-2">
-                      یا ورود سریع با حساب‌های ذخیره‌شده:
+                      {copy.fastSwitchHeading}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {storedUsers.map((u) => (
@@ -1242,7 +1278,7 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold mb-1"
                     >
-                      نام یا نام کاربری (یا ایمیل):
+                      {copy.identifierLabel}
                     </label>
                     <div className="relative">
                       <input
@@ -1250,16 +1286,22 @@ export function AuthModal({
                         type="text"
                         value={signInIdentifier}
                         onChange={(e) => setSignInIdentifier(e.target.value)}
-                        placeholder="مثال: ali یا sara_art"
+                        placeholder={copy.identifierPlaceholder}
                         required
                         style={{
                           backgroundColor: 'var(--ui-search-bg, #FFF)',
                           borderColor: 'var(--ui-card-border, #C3B693)',
                           color: 'var(--ui-text-color)'
                         }}
-                        className="w-full pr-10 pl-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent)]"
+                        className={`w-full ${
+                          isRtl ? 'pr-10 pl-3' : 'pl-10 pr-3'
+                        } py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent)]`}
                       />
-                      <UserIcon className="w-4 h-4 text-gray-500 absolute right-3 top-2.5 pointer-events-none" />
+                      <UserIcon
+                        className={`w-4 h-4 text-gray-500 absolute ${
+                          isRtl ? 'right-3' : 'left-3'
+                        } top-2.5 pointer-events-none`}
+                      />
                     </div>
                   </div>
 
@@ -1269,7 +1311,7 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold mb-1"
                     >
-                      رمز عبور:
+                      {copy.passwordLabel}
                     </label>
                     <div className="relative">
                       <input
@@ -1284,16 +1326,22 @@ export function AuthModal({
                           borderColor: 'var(--ui-card-border, #C3B693)',
                           color: 'var(--ui-text-color)'
                         }}
-                        className="w-full pr-10 pl-3 py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent)]"
+                        className={`w-full ${
+                          isRtl ? 'pr-10 pl-3' : 'pl-10 pr-3'
+                        } py-2 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent)]`}
                       />
-                      <Lock className="w-4 h-4 text-gray-500 absolute right-3 top-2.5 pointer-events-none" />
+                      <Lock
+                        className={`w-4 h-4 text-gray-500 absolute ${
+                          isRtl ? 'right-3' : 'left-3'
+                        } top-2.5 pointer-events-none`}
+                      />
                     </div>
                   </div>
 
                   {errorMessage && (
                     <div className="flex items-center gap-2 text-xs font-bold text-rose-800 bg-rose-100 p-2.5 rounded-xl border border-rose-300">
                       <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
-                      <span>{errorMessage}</span>
+                      <span>{translateAuthError(errorMessage, lang)}</span>
                     </div>
                   )}
 
@@ -1303,7 +1351,7 @@ export function AuthModal({
                     style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                     className="w-full py-2.5 rounded-xl font-bold text-sm shadow-xs transition-colors hover:opacity-95 disabled:opacity-60"
                   >
-                    {loading ? 'در حال ورود...' : 'ورود به حساب کاربری'}
+                    {loading ? copy.signingIn : copy.signInSubmit}
                   </button>
                 </form>
               </div>
@@ -1317,14 +1365,14 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold mb-1"
                     >
-                      نام کاربری (الزامی):
+                      {copy.usernameReqLabel}
                     </label>
                     <input
                       id="signup-username"
                       type="text"
                       value={signUpUsername}
                       onChange={(e) => setSignUpUsername(e.target.value)}
-                      placeholder="مثال: ali_honar"
+                      placeholder={copy.usernamePlaceholder}
                       required
                       minLength={3}
                       maxLength={30}
@@ -1343,14 +1391,14 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold mb-1"
                     >
-                      نام نمایشی (اختیاری):
+                      {copy.displayNameOptLabel}
                     </label>
                     <input
                       id="signup-displayname"
                       type="text"
                       value={signUpDisplayName}
                       onChange={(e) => setSignUpDisplayName(e.target.value)}
-                      placeholder="نام و نام خانوادگی یا لقب هنری"
+                      placeholder={copy.displayNamePlaceholder}
                       maxLength={40}
                       style={{
                         backgroundColor: 'var(--ui-search-bg, #FFF)',
@@ -1369,7 +1417,7 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold mb-1"
                     >
-                      رمز عبور (حداقل ۴ نویسه):
+                      {copy.passwordMinLabel}
                     </label>
                     <input
                       id="signup-password"
@@ -1394,14 +1442,14 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold mb-1"
                     >
-                      نشانی ایمیل (اختیاری):
+                      {copy.emailOptLabel}
                     </label>
                     <input
                       id="signup-email"
                       type="email"
                       value={signUpEmail}
                       onChange={(e) => setSignUpEmail(e.target.value)}
-                      placeholder="اختیاری - بدون نیاز به ایمیل"
+                      placeholder={copy.emailOptPlaceholder}
                       style={{
                         backgroundColor: 'var(--ui-search-bg, #FFF)',
                         borderColor: 'var(--ui-card-border, #C3B693)',
@@ -1419,7 +1467,7 @@ export function AuthModal({
                       style={{ color: 'var(--ui-text-color)' }}
                       className="block text-xs font-bold"
                     >
-                      انتخاب آواتار یا عکس پروفایل:
+                      {copy.chooseAvatarLabel}
                     </label>
                     <button
                       type="button"
@@ -1427,7 +1475,7 @@ export function AuthModal({
                       className="text-[11px] font-bold text-[var(--ui-accent)] hover:underline flex items-center gap-1"
                     >
                       <Upload className="w-3 h-3" />
-                      بارگذاری عکس شخصی
+                      {copy.uploadPersonalPhoto}
                     </button>
                     <input
                       ref={fileInputRef}
@@ -1439,37 +1487,40 @@ export function AuthModal({
                   </div>
 
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {CURATED_AVATARS.map((avatar) => (
-                      <button
-                        key={avatar.id}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playTap();
-                          setSignUpAvatar(avatar.url);
-                        }}
-                        className={`rounded-xl p-1 border-2 transition-all flex flex-col items-center ${
-                          signUpAvatar === avatar.url
-                            ? 'border-emerald-600 bg-emerald-500/10 scale-105'
-                            : 'border-transparent hover:border-[var(--ui-card-border)]'
-                        }`}
-                      >
-                        <img
-                          src={resolveAssetUrl(avatar.url)}
-                          alt={avatar.name}
-                          className="w-10 h-10 rounded-full object-cover border"
-                        />
-                        <span style={{ color: 'var(--ui-text-color)' }} className="text-[10px] font-bold truncate mt-1 w-full text-center">
-                          {avatar.name}
-                        </span>
-                      </button>
-                    ))}
+                    {CURATED_AVATARS.map((rawAvatar) => {
+                      const avatar = localizeCuratedAvatar(rawAvatar, lang);
+                      return (
+                        <button
+                          key={avatar.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTap();
+                            setSignUpAvatar(avatar.url);
+                          }}
+                          className={`rounded-xl p-1 border-2 transition-all flex flex-col items-center ${
+                            signUpAvatar === avatar.url
+                              ? 'border-emerald-600 bg-emerald-500/10 scale-105'
+                              : 'border-transparent hover:border-[var(--ui-card-border)]'
+                          }`}
+                        >
+                          <img
+                            src={resolveAssetUrl(avatar.url)}
+                            alt={avatar.name}
+                            className="w-10 h-10 rounded-full object-cover border"
+                          />
+                          <span style={{ color: 'var(--ui-text-color)' }} className="text-[10px] font-bold truncate mt-1 w-full text-center">
+                            {avatar.name}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {errorMessage && (
                   <div className="flex items-center gap-2 text-xs font-bold text-rose-800 bg-rose-100 p-2.5 rounded-xl border border-rose-300">
                     <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
-                    <span>{errorMessage}</span>
+                    <span>{translateAuthError(errorMessage, lang)}</span>
                   </div>
                 )}
 
@@ -1479,7 +1530,7 @@ export function AuthModal({
                   style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
                   className="w-full py-2.5 rounded-xl font-bold text-sm shadow-xs transition-colors hover:opacity-95 disabled:opacity-60 mt-1"
                 >
-                  {loading ? 'در حال ثبت‌نام...' : 'ایجاد حساب کاربری (بدون نیاز به ایمیل)'}
+                  {loading ? copy.signingUp : copy.signUpSubmit}
                 </button>
               </form>
             )}

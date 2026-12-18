@@ -287,3 +287,142 @@ test('Modern Art movement, featured artists, and artworks are complete and cross
   }
 });
 
+test('Stage 5 Jigsaw and Quiz configurations enforce tighter Grandmaster/Legendary difficulty', () => {
+  const j5 = getJigsawLevelConfig(5);
+  assert.equal(j5.rows, 6);
+  assert.equal(j5.cols, 6);
+  assert.equal(j5.snapMargin, 18);
+  assert.equal(j5.maxHintPeeks, 2);
+  assert.ok((j5.hintDurationMs ?? 0) <= 3500);
+
+  assert.equal(QUIZ_LEVELS.length, 5);
+  const q5 = QUIZ_LEVELS[4];
+  assert.equal(q5.level, 5);
+  assert.equal(q5.questions.length, 12);
+  assert.equal(q5.timeLimitSeconds, 110);
+  assert.equal(q5.passScore, 10);
+
+  assert.equal(unlockNextQuizLevel(4, 4, true, QUIZ_LEVELS.length), 5);
+  assert.equal(unlockNextQuizLevel(5, 5, true, QUIZ_LEVELS.length), 5);
+});
+
+test('searchArtworks and searchArtists work bilingually in both Persian and English', () => {
+  const byEnTitle = searchArtworks('Starry Night', ARTWORKS);
+  assert.ok(byEnTitle.some((a) => a.id === 'starry_night'));
+
+  const byEnMiniArtist = searchArtists('Behzad', ARTISTS);
+  assert.ok(byEnMiniArtist.some((a) => a.id === 'behzad'));
+});
+
+test('English localization covers all artworks, artists, art styles, movements, games, and music tracks', async () => {
+  const { ART_STYLES } = await import('../data/artStyles');
+  const { COLORING_TEMPLATES } = await import('../data/coloringTemplates');
+  const {
+    SURREALISM_MOVEMENT,
+    MODERN_ART_MOVEMENT,
+    IMPRESSIONISM_MOVEMENT,
+    RENAISSANCE_MOVEMENT,
+    BAROQUE_MOVEMENT,
+    MINIATURE_MOVEMENT
+  } = await import('../data/movements');
+  const { JIGSAW_LEVELS } = await import('./gameLogic');
+  const { DEFAULT_MUSIC_TRACKS } = await import('./musicStorage');
+  const { localizeArtwork, ARTWORKS_EN } = await import('../i18n/data/artworksEn');
+  const { localizeArtist } = await import('../i18n/data/artistsEn');
+  const { localizeArtStyle, ART_STYLES_EN } = await import('../i18n/data/artStylesEn');
+  const {
+    localizeMovement,
+    localizeColoringTemplate,
+    localizeJigsawLevel,
+    localizeQuizLevel,
+    localizeMusicTrack
+  } = await import('../i18n/data/gamesAndMovementsEn');
+
+  for (const art of ARTWORKS) {
+    assert.ok(ARTWORKS_EN[art.id], `Missing English translation for artwork ${art.id}`);
+    const enArt = localizeArtwork(art, 'en');
+    assert.equal(enArt.paragraphs.length, art.paragraphs.length);
+    assert.equal(enArt.crops.length, 3);
+    assert.notEqual(enArt.title, art.title);
+  }
+
+  const hasPersianScript = (txt: string) => /[\u0600-\u06FF]/.test(txt);
+
+  for (const artist of ARTISTS) {
+    const enArtist = localizeArtist(artist, 'en');
+    assert.ok(enArtist.name.length > 0, `Empty English name for ${artist.id}`);
+    assert.equal(enArtist.works.length, artist.works.length);
+    assert.notEqual(enArtist.name, artist.name, `Artist ${artist.id} name was not localized`);
+    assert.equal(
+      hasPersianScript(enArtist.name),
+      false,
+      `Artist ${artist.id} localized name still contains Persian script: ${enArtist.name}`
+    );
+    assert.equal(
+      hasPersianScript(enArtist.movement),
+      false,
+      `Artist ${artist.id} localized movement still contains Persian script: ${enArtist.movement}`
+    );
+    for (const w of enArtist.works) {
+      assert.equal(
+        hasPersianScript(w.title),
+        false,
+        `Artist ${artist.id} work "${w.title}" still contains Persian script`
+      );
+      assert.equal(
+        hasPersianScript(w.description),
+        false,
+        `Artist ${artist.id} work "${w.title}" description still contains Persian script`
+      );
+    }
+  }
+
+  for (const style of ART_STYLES) {
+    assert.ok(ART_STYLES_EN[style.id], `Missing English translation for art style ${style.id}`);
+    const enStyle = localizeArtStyle(style, 'en');
+    assert.equal(enStyle.artists.length, style.artists.length);
+    assert.notEqual(enStyle.name, style.name);
+  }
+
+  for (const lvl of QUIZ_LEVELS) {
+    const enLvl = localizeQuizLevel(lvl, 'en');
+    assert.equal(enLvl.questions.length, lvl.questions.length);
+    assert.notEqual(enLvl.title, lvl.title);
+    for (const q of enLvl.questions) {
+      assert.equal(q.options.length, 4);
+      assert.ok(q.explanation.length > 0);
+    }
+  }
+
+  for (const j of JIGSAW_LEVELS) {
+    const enJ = localizeJigsawLevel(j, 'en');
+    assert.notEqual(enJ.title, j.title);
+  }
+
+  for (const t of COLORING_TEMPLATES) {
+    const enT = localizeColoringTemplate(t, 'en');
+    assert.notEqual(enT.title, t.title);
+  }
+
+  const movements = [
+    SURREALISM_MOVEMENT,
+    MODERN_ART_MOVEMENT,
+    IMPRESSIONISM_MOVEMENT,
+    RENAISSANCE_MOVEMENT,
+    BAROQUE_MOVEMENT,
+    MINIATURE_MOVEMENT
+  ];
+  for (const m of movements) {
+    const enM = localizeMovement(m, 'en');
+    assert.notEqual(enM.title, m.title);
+    assert.equal(enM.characteristics.length, m.characteristics.length);
+  }
+
+  for (const track of DEFAULT_MUSIC_TRACKS) {
+    const enTrack = localizeMusicTrack(track, 'en');
+    assert.equal(enTrack.uploaderName, 'ARTSY Site');
+    assert.notEqual(enTrack.title, track.title);
+  }
+});
+
+

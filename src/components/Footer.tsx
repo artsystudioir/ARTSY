@@ -1,4 +1,6 @@
 import { Instagram, Send } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { UI_COPY } from '../i18n/ui';
 import type { AppView } from './Header';
 import { resolveAssetUrl } from '../utils/assetUrl';
 import { soundEngine } from '../utils/soundEngine';
@@ -10,6 +12,9 @@ interface FooterProps {
 }
 
 export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) {
+  const { lang } = useLanguage();
+  const copy = UI_COPY[lang].footer;
+
   return (
     <footer
       style={{
@@ -19,7 +24,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
       className="w-full border-t mt-12 py-5 px-6 backdrop-blur-[2px] transition-colors duration-1000"
     >
       <div className="max-w-[1000px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-        {/* Right in RTL: Navigation Links */}
+        {/* Start side: Navigation Links */}
         <nav style={{ color: 'var(--ui-text-color)' }} className="flex items-center gap-6 text-sm font-bold">
           <button
             type="button"
@@ -29,7 +34,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
             }}
             className="hover:opacity-80 transition-opacity whitespace-nowrap"
           >
-            درباره ما
+            {copy.about}
           </button>
           <button
             type="button"
@@ -39,7 +44,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
             }}
             className="hover:opacity-80 transition-opacity whitespace-nowrap"
           >
-            راه‌های ارتباطی
+            {copy.contact}
           </button>
           <button
             type="button"
@@ -49,7 +54,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
             }}
             className="hover:opacity-80 transition-opacity whitespace-nowrap"
           >
-            صفحه اصلی
+            {copy.home}
           </button>
         </nav>
 
@@ -60,19 +65,19 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
             soundEngine.playTap();
             onNavigate('home');
           }}
-          aria-label="آرت‌زی - صفحه اصلی"
+          aria-label={copy.logoAria}
           className="focus:outline-none"
         >
           <div className="w-[54px] h-[88px] overflow-hidden flex items-center justify-center">
             <img
               src={resolveAssetUrl('/assets/aistudio/logo_c7a0e443.png')}
-              alt="لوگوی آرت‌زی"
+              alt={copy.logoAlt}
               className="w-[218%] max-w-none shrink-0"
             />
           </div>
         </button>
 
-        {/* Left in RTL: Social Icons */}
+        {/* End side: Social Icons */}
         <div style={{ color: 'var(--ui-accent)' }} className="flex items-center gap-4">
           <button
             type="button"
@@ -80,7 +85,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
               soundEngine.playTap();
               onOpenContact();
             }}
-            aria-label="پینترست آرت‌زی"
+            aria-label={copy.pinterestAria}
             className="p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
@@ -94,7 +99,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
               soundEngine.playTap();
               onOpenContact();
             }}
-            aria-label="تلگرام آرت‌زی"
+            aria-label={copy.telegramAria}
             className="p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
             <Send className="w-5 h-5" strokeWidth={1.8} />
@@ -105,7 +110,7 @@ export function Footer({ onNavigate, onOpenAbout, onOpenContact }: FooterProps) 
               soundEngine.playTap();
               onOpenContact();
             }}
-            aria-label="اینستاگرام آرت‌زی"
+            aria-label={copy.instagramAria}
             className="p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
             <Instagram className="w-5 h-5" strokeWidth={1.8} />

@@ -1,6 +1,8 @@
 import type { Artist } from '../data/artists';
 import type { Artwork } from '../data/artworks';
 import type { QuizQuestion } from '../data/quizzes';
+import { ARTISTS_EN, localizeArtist } from '../i18n/data/artistsEn';
+import { ARTWORKS_EN } from '../i18n/data/artworksEn';
 
 export interface JigsawLevelConfig {
   level: number;
@@ -11,6 +13,9 @@ export interface JigsawLevelConfig {
   image: string;
   rows: number;
   cols: number;
+  snapMargin?: number;
+  hintDurationMs?: number;
+  maxHintPeeks?: number;
 }
 
 export const JIGSAW_LEVELS: JigsawLevelConfig[] = [
@@ -61,8 +66,11 @@ export const JIGSAW_LEVELS: JigsawLevelConfig[] = [
     artworkTitle: 'ندیمه‌ها',
     artist: 'دیه‌گو ولاسکس',
     image: '/assets/artworks/las_meninas.jpg',
-    rows: 5,
-    cols: 5
+    rows: 6,
+    cols: 6,
+    snapMargin: 18,
+    hintDurationMs: 3500,
+    maxHintPeeks: 2
   }
 ];
 
@@ -168,8 +176,12 @@ export function searchArtworks(query: string, artworks: Artwork[]): Artwork[] {
   const q = normalizePersian(query);
   if (!q) return [];
   return artworks.filter((art) => {
+    const en = ARTWORKS_EN[art.id];
+    const enPart = en
+      ? `${en.title} ${en.artist} ${en.movement} ${en.museum} ${en.year} ${en.tags.join(' ')}`
+      : '';
     const haystack = normalizePersian(
-      `${art.title} ${art.artist} ${art.movement} ${art.museum} ${art.year} ${art.tags.join(' ')}`
+      `${art.title} ${art.artist} ${art.movement} ${art.museum} ${art.year} ${art.tags.join(' ')} ${enPart}`
     );
     return haystack.includes(q);
   });
@@ -180,8 +192,10 @@ export function searchArtists(query: string, artists: Artist[]): Artist[] {
   if (!q) return [];
   return artists.filter((artist) => {
     const workTitles = artist.works.map((w) => w.title).join(' ');
+    const enArtist = ARTISTS_EN[artist.id] ? localizeArtist(artist, 'en') : localizeArtist(artist, 'en');
+    const enWorkTitles = enArtist.works.map((w) => w.title).join(' ');
     const haystack = normalizePersian(
-      `${artist.name} ${artist.englishName} ${artist.origin} ${artist.movement} ${workTitles} ${artist.tags.join(' ')}`
+      `${artist.name} ${artist.englishName} ${artist.origin} ${artist.movement} ${workTitles} ${artist.tags.join(' ')} ${enArtist.name} ${enArtist.origin} ${enArtist.movement} ${enWorkTitles} ${enArtist.tags.join(' ')}`
     );
     return haystack.includes(q);
   });
