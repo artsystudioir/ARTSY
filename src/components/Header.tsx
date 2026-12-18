@@ -80,9 +80,9 @@ export function Header({
 
   return (
     <header className="w-full max-w-[1040px] mx-auto px-4 pt-3 pb-2 relative z-30">
-      <div className="flex items-center justify-between gap-2 sm:gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-y-2 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-x-4 md:gap-y-0">
         {/* Start side: Home / Profile + Music + Hamburger Menu + Language Switcher */}
-        <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+        <div className="order-1 flex items-center gap-0.5 sm:gap-2 shrink-0 md:justify-self-start">
           {currentView !== 'home' && (
             <button
               type="button"
@@ -182,14 +182,14 @@ export function Header({
           </button>
         </div>
 
-        {/* Center: Iconic AR[head]SY Wordmark matching website_62987e65 & page_explain_art */}
+        {/* Center: Iconic AR[head]SY Wordmark aligned directly above center of search box */}
         {(currentView === 'home' ||
           currentView === 'detail' ||
           currentView === 'history' ||
           currentView === 'artists' ||
           currentView === 'artist' ||
           currentView === 'styles' ||
-          currentView === 'music') && (
+          currentView === 'music') ? (
           <button
             type="button"
             onClick={() => {
@@ -197,9 +197,9 @@ export function Header({
               onNavigate('home');
             }}
             aria-label={copy.logoAria}
-            className="flex flex-col items-center group focus:outline-none shrink-0"
+            className="order-3 w-full flex flex-col items-center group focus:outline-none shrink-0 md:order-2 md:w-auto md:justify-self-center"
           >
-            <div className="w-[116px] sm:w-[172px] h-[46px] sm:h-[69px] overflow-hidden">
+            <div className="w-[116px] sm:w-[172px] h-[46px] sm:h-[69px] overflow-hidden mx-auto">
               <img
                 src={resolveAssetUrl('/assets/aistudio/logo2_a40b83cb.png')}
                 alt="آرت‌زی ARTSY"
@@ -207,10 +207,12 @@ export function Header({
               />
             </div>
           </button>
+        ) : (
+          <div className="hidden md:block md:order-2" aria-hidden="true" />
         )}
 
         {/* End side: Mute audio toggle */}
-        <div className="flex items-center gap-2 shrink-0 min-w-[40px] sm:min-w-[76px] justify-end">
+        <div className="order-2 md:order-3 flex items-center gap-2 shrink-0 min-w-[40px] sm:min-w-[76px] justify-end md:justify-self-end">
           <button
             type="button"
             onClick={handleToggleMute}
