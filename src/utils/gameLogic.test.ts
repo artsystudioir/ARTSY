@@ -208,3 +208,82 @@ test('Impressionist backgrounds configure 2-minute rotation and harmonized trans
     0
   );
 });
+
+test('Coloring templates include exclusively user-attached vector templates and remove all old defaults', async () => {
+  const { COLORING_TEMPLATES } = await import('../data/coloringTemplates');
+  const ids = COLORING_TEMPLATES.map((t) => t.id);
+  
+  // Confirms all old/default templates are removed
+  assert.equal(ids.includes('great_wave'), false);
+  assert.equal(ids.includes('sunflowers'), false);
+  assert.equal(ids.includes('the_scream'), false);
+
+  // Confirms exclusively user-attached vector templates are present
+  assert.ok(ids.includes('pearl_earring'));
+  assert.ok(ids.includes('starry_night'));
+  assert.ok(ids.includes('the_kiss'));
+  assert.ok(ids.includes('monalisa'));
+
+  // First template is the newly attached Girl with Pearl Earring
+  assert.equal(COLORING_TEMPLATES[0].id, 'pearl_earring');
+  assert.ok(COLORING_TEMPLATES[0].image.includes('photo_2026-12-05_19-23-35_675ccfbd.jpg'));
+
+  for (const t of COLORING_TEMPLATES) {
+    assert.ok(t.image.startsWith('/assets/aistudio/photo_'));
+    assert.ok(t.width > 0);
+    assert.ok(t.height > 0);
+  }
+});
+
+test('findNearestJigsawSlot accurately snaps points to correct grid slots within bounds and margin', async () => {
+  const { findNearestJigsawSlot } = await import('./gameLogic');
+  const boardRect = { left: 100, top: 100, width: 300, height: 300 }; // 3x3 grid, 100x100 per slot
+  const rows = 3;
+  const cols = 3;
+
+  // Center of slot 0 (col 0, row 0)
+  assert.equal(findNearestJigsawSlot({ x: 150, y: 150 }, boardRect, rows, cols), 0);
+  // Center of slot 1 (col 1, row 0)
+  assert.equal(findNearestJigsawSlot({ x: 250, y: 150 }, boardRect, rows, cols), 1);
+  // Center of slot 4 (col 1, row 1)
+  assert.equal(findNearestJigsawSlot({ x: 250, y: 250 }, boardRect, rows, cols), 4);
+  // Center of slot 8 (col 2, row 2)
+  assert.equal(findNearestJigsawSlot({ x: 350, y: 350 }, boardRect, rows, cols), 8);
+
+  // Near edge inside snapMargin snaps cleanly to closest slot
+  assert.equal(findNearestJigsawSlot({ x: 90, y: 90 }, boardRect, rows, cols, 30), 0);
+  assert.equal(findNearestJigsawSlot({ x: 410, y: 410 }, boardRect, rows, cols, 30), 8);
+
+  // Far outside snapMargin returns null
+  assert.equal(findNearestJigsawSlot({ x: 20, y: 20 }, boardRect, rows, cols, 30), null);
+});
+
+test('Modern Art movement, featured artists, and artworks are complete and cross-linked', async () => {
+  const { MODERN_ART_MOVEMENT } = await import('../data/movements');
+  assert.ok(MODERN_ART_MOVEMENT.title.includes('هنر مدرن'));
+  assert.ok(MODERN_ART_MOVEMENT.history.length >= 2);
+  assert.equal(MODERN_ART_MOVEMENT.characteristics.length, 4);
+
+  const artistIds = new Set(ARTISTS.map((a) => a.id));
+  for (const id of MODERN_ART_MOVEMENT.featuredArtistIds) {
+    assert.ok(artistIds.has(id), `Expected Modern Art featured artist ${id} to exist`);
+  }
+
+  const modernArtworks = [
+    'composition_viii',
+    'composition_mondrian',
+    'the_dance_matisse',
+    'portrait_of_picasso_gris',
+    'senecio_klee',
+    'mont_sainte_victoire'
+  ];
+  for (const artId of modernArtworks) {
+    const art = ARTWORKS.find((a) => a.id === artId);
+    assert.ok(art, `Expected Modern Art artwork ${artId}`);
+    assert.ok(art.movement.includes('هنر مدرن'), `Expected ${artId} movement to include هنر مدرن`);
+    assert.ok(art.image.startsWith('/assets/artworks/'));
+    assert.ok(art.paragraphs.length >= 2);
+    assert.equal(art.crops.length, 3);
+  }
+});
+

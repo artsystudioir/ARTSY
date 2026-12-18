@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { ARTWORKS, getArtworkCardPosition } from '../data/artworks';
-import { SURREALISM_MOVEMENT } from '../data/movements';
+import {
+  SURREALISM_MOVEMENT,
+  MODERN_ART_MOVEMENT,
+  IMPRESSIONISM_MOVEMENT,
+  RENAISSANCE_MOVEMENT,
+  BAROQUE_MOVEMENT,
+  type ArtMovementInfo
+} from '../data/movements';
 import { soundEngine } from '../utils/soundEngine';
 import { LikeButton } from './LikeButton';
 
@@ -14,7 +21,8 @@ const HISTORY_STYLE_FILTERS = [
   { id: 'all', label: 'همه آثار' },
   { id: 'renaissance', label: 'رنسانس' },
   { id: 'baroque_classic', label: 'باروک و نئوکلاسیسیسم' },
-  { id: 'modern_classic', label: 'رمانتیسیسم تا اکسپرسیونیسم' },
+  { id: 'impressionism', label: 'امپرسیونیسم' },
+  { id: 'modern_art', label: 'هنر مدرن' },
   { id: 'surrealism', label: 'سبک سوررئالیسم' }
 ] as const;
 
@@ -26,16 +34,33 @@ function matchesHistoryStyle(movement: string, filter: HistoryStyleFilterId): bo
   if (filter === 'baroque_classic') {
     return movement.includes('باروک') || movement.includes('نئوکلاسیسیسم');
   }
+  if (filter === 'impressionism') return movement.includes('امپرسیونیسم');
+  if (filter === 'modern_art') {
+    return (
+      movement.includes('مدرن') ||
+      movement.includes('کوبیسم') ||
+      movement.includes('فوویسم') ||
+      movement.includes('اکسپرسیونیسم') ||
+      movement.includes('انتزاع') ||
+      movement.includes('نئوپلاستیسیسم')
+    );
+  }
   if (filter === 'surrealism') return movement.includes('سوررئالیسم');
   return (
     movement.includes('رمانتیسیسم') ||
     movement.includes('رئالیسم') ||
-    movement.includes('امپرسیونیسم') ||
-    movement.includes('اکسپرسیونیسم') ||
     movement.includes('آرت نوو') ||
     movement.includes('اوکی‌یوئه')
   );
 }
+
+const MOVEMENTS_MAP: Record<string, ArtMovementInfo> = {
+  modern_art: MODERN_ART_MOVEMENT,
+  impressionism: IMPRESSIONISM_MOVEMENT,
+  renaissance: RENAISSANCE_MOVEMENT,
+  baroque_classic: BAROQUE_MOVEMENT,
+  surrealism: SURREALISM_MOVEMENT
+};
 
 export function HistoryGalleryView({
   onSelectArtwork,
@@ -45,13 +70,14 @@ export function HistoryGalleryView({
   const [filter, setFilter] = useState<HistoryStyleFilterId>('all');
 
   const visibleArtworks = ARTWORKS.filter((art) => matchesHistoryStyle(art.movement, filter));
+  const activeMovementInfo = MOVEMENTS_MAP[filter];
 
   return (
     <div className="max-w-[960px] mx-auto px-4 pt-4 pb-10">
       <div className="mb-6 text-center">
-        <h1 className="text-3xl font-black text-[#3E352B]">تاریخ هنر</h1>
+        <h1 className="text-3xl font-black text-[#3E352B]">تاریخ هنر و سبک‌های نقاشی</h1>
         <p className="text-sm text-[#6C5F4E] mt-1">
-          مجموعه‌ای از ماندگارترین شاهکارهای نقاشی جهان؛ برای مطالعه داستان هر اثر کلیک کنید.
+          مجموعه‌ای از ماندگارترین شاهکارهای نقاشی جهان و آشنایی با مکاتب بزرگ هنری تاریخ.
         </p>
 
         <div
@@ -82,60 +108,65 @@ export function HistoryGalleryView({
       </div>
 
       {filter === 'all' && (
-        <div className="mb-5 bg-[#EAE0C1] border border-[#9D9676] rounded-[22px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="text-right space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-black text-[#3E352B]">{SURREALISM_MOVEMENT.title}</h2>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#DFD9B5] border border-[#C3B693] text-[#444D36]">
-                {SURREALISM_MOVEMENT.era}
-              </span>
+        <div className="space-y-3 mb-6">
+          {[MODERN_ART_MOVEMENT, IMPRESSIONISM_MOVEMENT, RENAISSANCE_MOVEMENT, BAROQUE_MOVEMENT, SURREALISM_MOVEMENT].map((mov) => (
+            <div
+              key={mov.id}
+              className="bg-[#EAE0C1] border border-[#9D9676] rounded-[22px] p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
+            >
+              <div className="text-right space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-black text-[#3E352B]">{mov.title}</h2>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#DFD9B5] border border-[#C3B693] text-[#444D36]">
+                    {mov.era}
+                  </span>
+                </div>
+                <p className="text-xs text-[#4E4436] leading-relaxed">{mov.summary}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  setFilter((mov.id === 'baroque' ? 'baroque_classic' : mov.id) as HistoryStyleFilterId);
+                }}
+                style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
+                className="px-4 py-2 rounded-full text-xs font-bold transition-colors shrink-0"
+              >
+                آشنایی با سبک و آثار {mov.englishTitle} ←
+              </button>
             </div>
-            <p className="text-xs text-[#4E4436] leading-relaxed">
-              {SURREALISM_MOVEMENT.summary}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playTap();
-              setFilter('surrealism');
-            }}
-            style={{ backgroundColor: 'var(--ui-btn-bg)', color: 'var(--ui-btn-text)' }}
-            className="px-4 py-2 rounded-full text-xs font-bold transition-colors shrink-0"
-          >
-            آشنایی با سبک و آثار سوررئالیسم ←
-          </button>
+          ))}
         </div>
       )}
 
-      {filter === 'surrealism' && (
+      {activeMovementInfo && (
         <section
-          aria-label="توضیح کامل سبک سوررئالیسم"
-          className="mb-6 bg-[#EAE0C1] border border-[#9D9676] rounded-[24px] p-5 sm:p-6 text-right space-y-4"
+          aria-label={`توضیح کامل سبک ${activeMovementInfo.title}`}
+          className="mb-6 bg-[#EAE0C1] border border-[#9D9676] rounded-[24px] p-5 sm:p-6 text-right space-y-4 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C3B693] pb-3">
             <div>
-              <h2 className="text-xl font-black text-[#3E352B]">{SURREALISM_MOVEMENT.title}</h2>
+              <h2 className="text-xl font-black text-[#3E352B]">{activeMovementInfo.title}</h2>
               <p className="text-xs font-semibold text-[#6C5F4E] mt-0.5">
-                {SURREALISM_MOVEMENT.founder}
+                {activeMovementInfo.founder}
               </p>
             </div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#DFD9B5] border border-[#C3B693] text-[#444D36]">
-              {SURREALISM_MOVEMENT.era}
+              {activeMovementInfo.era}
             </span>
           </div>
 
           <div className="space-y-2.5 text-xs sm:text-sm text-[#3E352B] leading-[1.9]">
-            {SURREALISM_MOVEMENT.history.map((para, idx) => (
+            {activeMovementInfo.history.map((para, idx) => (
               <p key={idx}>{para}</p>
             ))}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            {SURREALISM_MOVEMENT.characteristics.map((item) => (
+            {activeMovementInfo.characteristics.map((item) => (
               <div
                 key={item.title}
-                className="bg-[#DFD9B5] border border-[#C3B693] rounded-[16px] p-3.5"
+                className="bg-[#DFD9B5] border border-[#C3B693] rounded-[16px] p-3.5 shadow-xs"
               >
                 <h3 className="text-xs sm:text-sm font-black text-[#444D36] mb-1">{item.title}</h3>
                 <p className="text-xs text-[#4E4436] leading-relaxed">{item.detail}</p>
@@ -166,7 +197,7 @@ export function HistoryGalleryView({
                 }}
                 className="w-full text-center focus:outline-none block"
               >
-                <div className="w-full h-48 overflow-hidden">
+                <div className="w-full h-48 overflow-hidden bg-[#D5C9A8]">
                   <img
                     src={art.image}
                     alt={art.title}

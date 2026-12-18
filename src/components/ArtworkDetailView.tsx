@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { getPortraitObjectPosition } from '../data/artists';
 import { ARTWORKS } from '../data/artworks';
 import { soundEngine } from '../utils/soundEngine';
@@ -11,6 +11,9 @@ interface ArtworkDetailViewProps {
   onSelectArtist: (artistId: string) => void;
   isLiked?: boolean;
   onToggleLike?: (artworkId: string) => void;
+  likeCount?: number;
+  isArchived?: boolean;
+  onToggleArchive?: (artworkId: string) => void;
 }
 
 export function ArtworkDetailView({
@@ -18,7 +21,10 @@ export function ArtworkDetailView({
   onSelectArtwork,
   onSelectArtist,
   isLiked = false,
-  onToggleLike = () => {}
+  onToggleLike = () => {},
+  likeCount,
+  isArchived = false,
+  onToggleArchive = () => {}
 }: ArtworkDetailViewProps) {
   const idx = Math.max(
     0,
@@ -42,6 +48,35 @@ export function ArtworkDetailView({
   };
 
   const selectedCropData = activeCrop !== null ? art.crops[activeCrop] : null;
+
+  const handleDownloadArtwork = async () => {
+    soundEngine.playTap();
+    try {
+      const response = await fetch(art.image);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `artsy-${art.id}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch {
+      const a = document.createElement('a');
+      a.href = art.image;
+      a.download = `${art.title}.jpg`;
+      a.target = '_blank';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  };
+
+  const handleToggleArchive = () => {
+    soundEngine.playTap();
+    onToggleArchive(art.id);
+  };
 
   return (
     <div className="max-w-[820px] mx-auto px-4 pt-4 pb-8">
@@ -71,6 +106,7 @@ export function ArtworkDetailView({
                   artworkTitle={art.title}
                   isLiked={isLiked}
                   onToggleLike={onToggleLike}
+                  likeCount={likeCount}
                   variant="floating"
                   className="absolute top-3 right-3 z-20"
                 />
@@ -112,7 +148,7 @@ export function ArtworkDetailView({
             </button>
           </div>
 
-          {/* Title, Artist · Year, and 3 Metadata Pills matching mockup */}
+          {/* Title, Artist · Year, and Actions + Metadata Pills */}
           <div className="text-center mt-5">
             <h1 className="text-3xl font-black text-[#3E352B]">{art.title}</h1>
             <p className="text-base font-bold text-[#5E5242] mt-1">
@@ -130,21 +166,57 @@ export function ArtworkDetailView({
               {art.year}
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 mt-4">
               <LikeButton
                 artworkId={art.id}
                 artworkTitle={art.title}
                 isLiked={isLiked}
                 onToggleLike={onToggleLike}
+                likeCount={likeCount}
                 variant="pill"
               />
-              <span className="px-5 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]">
+
+              <button
+                type="button"
+                onClick={handleToggleArchive}
+                aria-label={isArchived ? `حذف ${art.title} از آرشیو` : `افزودن ${art.title} به آرشیو`}
+                aria-pressed={isArchived}
+                style={{
+                  backgroundColor: isArchived ? 'var(--ui-accent, #444D36)' : 'var(--ui-card-bg, #DFD9B5)',
+                  borderColor: isArchived ? 'transparent' : 'var(--ui-card-border, #C3B693)',
+                  color: isArchived ? '#FFFFFF' : 'var(--ui-text-color, #3E352B)'
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold border transition-all duration-200 hover:scale-[1.03] active:scale-95 shadow-xs"
+              >
+                <Bookmark
+                  className={`w-4 h-4 ${isArchived ? 'fill-white text-white' : 'text-current'}`}
+                  strokeWidth={2.2}
+                />
+                <span>{isArchived ? 'در آرشیو شما' : 'افزودن به آرشیو'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadArtwork}
+                aria-label={`دانلود اثر ${art.title}`}
+                style={{
+                  backgroundColor: 'var(--ui-card-bg, #DFD9B5)',
+                  borderColor: 'var(--ui-card-border, #C3B693)',
+                  color: 'var(--ui-text-color, #3E352B)'
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold border transition-all duration-200 hover:scale-[1.03] active:scale-95 shadow-xs"
+              >
+                <Download className="w-4 h-4" strokeWidth={2.2} />
+                <span>دانلود اثر</span>
+              </button>
+
+              <span className="px-4 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]">
                 {art.movement}
               </span>
-              <span className="px-5 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]">
+              <span className="px-4 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]">
                 {art.medium}
               </span>
-              <span className="px-5 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]" dir="ltr">
+              <span className="px-4 py-1.5 rounded-full bg-[#D9CEB2] border border-[#B5A888] text-xs font-bold text-[#3E352B]" dir="ltr">
                 {art.museum}
               </span>
             </div>

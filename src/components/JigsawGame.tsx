@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Lightbulb, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Lightbulb, RotateCcw } from 'lucide-react';
 import {
   JIGSAW_LEVELS,
+  findNearestJigsawSlot,
   generateJigsawEdges,
   getJigsawLevelConfig,
   isJigsawSolved,
@@ -21,7 +22,6 @@ interface JigsawGameProps {
 function buildPiecePath(edges: PieceEdges): string {
   const s = 100;
   const tab = 22;
-  const neck = 14;
   const p1 = 36;
   const p2 = 64;
 
@@ -31,10 +31,10 @@ function buildPiecePath(edges: PieceEdges): string {
   if (edges.top === 0) {
     parts.push(`L ${s} 0`);
   } else {
-    const dir = -edges.top; // outward is negative Y
+    const dir = -edges.top; // outward is negative Y (-1 for tab, +1 for blank)
     parts.push(
       `L ${p1} 0`,
-      `C ${p1 + 4} ${dir * 6}, ${p1 - 4} ${dir * tab}, ${50} ${dir * tab}`,
+      `C ${p1 + 4} ${dir * 6}, ${p1 - 4} ${dir * tab}, 50 ${dir * tab}`,
       `C ${p2 + 4} ${dir * tab}, ${p2 - 4} ${dir * 6}, ${p2} 0`,
       `L ${s} 0`
     );
@@ -47,7 +47,7 @@ function buildPiecePath(edges: PieceEdges): string {
     const dir = edges.right; // outward is +X
     parts.push(
       `L ${s} ${p1}`,
-      `C ${s + dir * 6} ${p1 + 4}, ${s + dir * tab} ${p1 - 4}, ${s + dir * tab} ${50}`,
+      `C ${s + dir * 6} ${p1 + 4}, ${s + dir * tab} ${p1 - 4}, ${s + dir * tab} 50`,
       `C ${s + dir * tab} ${p2 + 4}, ${s + dir * 6} ${p2 - 4}, ${s} ${p2}`,
       `L ${s} ${s}`
     );
@@ -60,7 +60,7 @@ function buildPiecePath(edges: PieceEdges): string {
     const dir = edges.bottom; // outward is +Y
     parts.push(
       `L ${p2} ${s}`,
-      `C ${p2 - 4} ${s + dir * 6}, ${p2 + 4} ${s + dir * tab}, ${50} ${s + dir * tab}`,
+      `C ${p2 - 4} ${s + dir * 6}, ${p2 + 4} ${s + dir * tab}, 50 ${s + dir * tab}`,
       `C ${p1 - 4} ${s + dir * tab}, ${p1 + 4} ${s + dir * 6}, ${p1} ${s}`,
       `L 0 ${s}`
     );
@@ -73,14 +73,12 @@ function buildPiecePath(edges: PieceEdges): string {
     const dir = -edges.left; // outward is -X
     parts.push(
       `L 0 ${p2}`,
-      `C ${dir * 6} ${p2 - 4}, ${dir * tab} ${p2 + 4}, ${dir * tab} ${50}`,
+      `C ${dir * 6} ${p2 - 4}, ${dir * tab} ${p2 + 4}, ${dir * tab} 50`,
       `C ${dir * tab} ${p1 - 4}, ${dir * 6} ${p1 + 4}, 0 ${p1}`,
       `L 0 0`
     );
   }
 
-  // Keep neck referenced neatly in closure
-  void neck;
   parts.push('Z');
   return parts.join(' ');
 }
@@ -112,8 +110,8 @@ function JigsawPieceSvg({
   return (
     <svg
       viewBox="-26 -26 152 152"
-      className={`w-full h-full overflow-visible select-none ${
-        selected ? 'drop-shadow-[0_0_6px_rgba(68,77,54,0.9)]' : 'drop-shadow-xs'
+      className={`w-full h-full overflow-visible select-none pointer-events-none ${
+        selected ? 'drop-shadow-[0_0_10px_rgba(68,77,54,0.95)]' : 'drop-shadow-xs'
       }`}
     >
       <defs>
@@ -142,6 +140,14 @@ function JigsawPieceSvg({
   );
 }
 
+interface DragState {
+  pieceIdx: number;
+  x: number;
+  y: number;
+  size: number;
+  fromSlot?: number;
+}
+
 export function JigsawGame({ onCelebrate }: JigsawGameProps) {
   const [level, setLevel] = useState(1);
   const config = getJigsawLevelConfig(level);
@@ -155,9 +161,12 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
   const [trayPieces, setTrayPieces] = useState<number[]>(() => shuffleIndices(totalPieces));
   const [boardSlots, setBoardSlots] = useState<Record<number, number>>({});
   const [selectedPiece, setSelectedPiece] = useState<number | null>(null);
-  const [draggedPiece, setDraggedPiece] = useState<number | null>(null);
+  const [activeDrag, setActiveDrag] = useState<DragState | null>(null);
+  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [solved, setSolved] = useState(false);
+
+  const boardRef = useRef<HTMLDivElement | null>(null);
 
   const resetLevel = (targetLevel = level) => {
     const cfg = getJigsawLevelConfig(targetLevel);
@@ -165,7 +174,8 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
     setTrayPieces(shuffleIndices(count));
     setBoardSlots({});
     setSelectedPiece(null);
-    setDraggedPiece(null);
+    setActiveDrag(null);
+    setHoveredSlot(null);
     setSolved(false);
   };
 
@@ -176,8 +186,11 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
 
   const placePieceInSlot = (pieceIdx: number, slotIdx: number) => {
     if (solved) return;
+    // Disallow overwriting already locked correct pieces
+    if (boardSlots[slotIdx] === slotIdx) return;
 
     const nextBoard = { ...boardSlots };
+    // Remove piece from any previous slot it occupied
     for (const [sKey, pVal] of Object.entries(nextBoard)) {
       if (pVal === pieceIdx) {
         delete nextBoard[Number(sKey)];
@@ -212,6 +225,9 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
     if (solved) return;
     const pieceIdx = boardSlots[slotIdx];
     if (pieceIdx === undefined) return;
+    // Correctly locked pieces cannot be removed
+    if (pieceIdx === slotIdx) return;
+
     soundEngine.playTap();
     setBoardSlots((prev) => {
       const next = { ...prev };
@@ -221,12 +237,120 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
     setTrayPieces((prev) => (prev.includes(pieceIdx) ? prev : [...prev, pieceIdx]));
   };
 
+  // Robust pointer drag handler with attached window listeners
+  const handlePiecePointerDown = (
+    e: React.PointerEvent<HTMLElement>,
+    pieceIdx: number,
+    fromSlot?: number
+  ) => {
+    if (solved) return;
+    if (fromSlot !== undefined && boardSlots[fromSlot] === fromSlot) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height, 65);
+    let hasMoved = false;
+
+    const onPointerMove = (moveEv: PointerEvent) => {
+      const dx = moveEv.clientX - startX;
+      const dy = moveEv.clientY - startY;
+
+      if (!hasMoved && Math.hypot(dx, dy) > 8) {
+        hasMoved = true;
+        soundEngine.playTap();
+      }
+
+      if (hasMoved) {
+        setActiveDrag({
+          pieceIdx,
+          x: moveEv.clientX,
+          y: moveEv.clientY,
+          size,
+          fromSlot
+        });
+
+        const el = document.elementFromPoint(moveEv.clientX, moveEv.clientY);
+        const slotEl = el?.closest('[data-jigsaw-slot]');
+        let targetSlot: number | null = null;
+
+        if (slotEl) {
+          const sIdx = Number(slotEl.getAttribute('data-jigsaw-slot'));
+          if (!isNaN(sIdx) && sIdx >= 0 && sIdx < totalPieces) {
+            targetSlot = sIdx;
+          }
+        } else if (boardRef.current) {
+          const bRect = boardRef.current.getBoundingClientRect();
+          targetSlot = findNearestJigsawSlot(
+            { x: moveEv.clientX, y: moveEv.clientY },
+            bRect,
+            config.rows,
+            config.cols,
+            36
+          );
+        }
+
+        if (targetSlot !== null && boardSlots[targetSlot] === targetSlot) {
+          setHoveredSlot(null);
+        } else {
+          setHoveredSlot(targetSlot);
+        }
+      }
+    };
+
+    const onPointerUp = (upEv: PointerEvent) => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+
+      if (hasMoved) {
+        const el = document.elementFromPoint(upEv.clientX, upEv.clientY);
+        const slotEl = el?.closest('[data-jigsaw-slot]');
+        let targetSlot: number | null = null;
+
+        if (slotEl) {
+          const sIdx = Number(slotEl.getAttribute('data-jigsaw-slot'));
+          if (!isNaN(sIdx) && sIdx >= 0 && sIdx < totalPieces) {
+            targetSlot = sIdx;
+          }
+        } else if (boardRef.current) {
+          const bRect = boardRef.current.getBoundingClientRect();
+          targetSlot = findNearestJigsawSlot(
+            { x: upEv.clientX, y: upEv.clientY },
+            bRect,
+            config.rows,
+            config.cols,
+            36
+          );
+        }
+
+        if (
+          targetSlot !== null &&
+          targetSlot >= 0 &&
+          targetSlot < totalPieces &&
+          boardSlots[targetSlot] !== targetSlot
+        ) {
+          placePieceInSlot(pieceIdx, targetSlot);
+        } else if (fromSlot !== undefined && targetSlot === null) {
+          returnPieceToTray(fromSlot);
+        }
+
+        setActiveDrag(null);
+        setHoveredSlot(null);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+  };
+
   const placedCorrectCount = Object.entries(boardSlots).filter(
     ([slot, piece]) => Number(slot) === piece
   ).length;
 
   return (
-    <div className="max-w-[960px] mx-auto px-4 pt-3 pb-10">
+    <div className="max-w-[960px] mx-auto px-4 pt-3 pb-10 select-none">
       {/* Level Selector Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
@@ -265,12 +389,22 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
         dir="ltr"
         className="grid grid-cols-1 lg:grid-cols-[1fr_290px] gap-6 items-start"
       >
-        {/* Left: Jigsaw Board Frame */}
+        {/* Left: Jigsaw Board Frame with exact aspect ratio (cols / rows) for 0px drift */}
         <div className="flex flex-col items-center">
-          <div className="w-full max-w-[460px] bg-[#E8DCC0] border-2 border-[#B9AD8A] rounded-[18px] p-2.5 shadow-sm">
+          <div
+            className="w-full bg-[#E8DCC0] border-2 border-[#B9AD8A] rounded-[18px] p-2.5 shadow-sm"
+            style={{
+              maxWidth: config.cols > config.rows ? '480px' : '420px'
+            }}
+          >
             <div
+              ref={boardRef}
+              dir="ltr"
               data-testid="jigsaw-board"
-              className="relative w-full aspect-square bg-[#DDD0B0] rounded-[12px] border border-[#7C715C] overflow-hidden"
+              className="relative w-full bg-[#DDD0B0] rounded-[12px] border border-[#7C715C] overflow-hidden"
+              style={{
+                aspectRatio: `${config.cols} / ${config.rows}`
+              }}
             >
               {/* Hint background preview */}
               {showHint && (
@@ -281,8 +415,9 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                 />
               )}
 
-              {/* Grid Slots */}
+              {/* Grid Slots (LTR guaranteed so col 0 is left, matching SVG slicing) */}
               <div
+                dir="ltr"
                 className="relative w-full h-full grid"
                 style={{
                   gridTemplateColumns: `repeat(${config.cols}, minmax(0, 1fr))`,
@@ -293,42 +428,52 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                   const placedPieceIdx = boardSlots[slotIdx];
                   const isPlaced = placedPieceIdx !== undefined;
                   const isCorrectSpot = placedPieceIdx === slotIdx;
+                  const isHovered = hoveredSlot === slotIdx;
+                  const isTargetReady = selectedPiece !== null && !isCorrectSpot;
 
                   return (
                     <div
                       key={slotIdx}
+                      data-jigsaw-slot={slotIdx}
                       data-testid={`jigsaw-slot-${slotIdx}`}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (draggedPiece !== null) {
-                          placePieceInSlot(draggedPiece, slotIdx);
-                          setDraggedPiece(null);
+                      onClick={() => {
+                        soundEngine.playTap();
+                        if (selectedPiece !== null) {
+                          placePieceInSlot(selectedPiece, slotIdx);
+                        } else if (isPlaced && !isCorrectSpot) {
+                          returnPieceToTray(slotIdx);
                         }
                       }}
-                      className={`relative border border-dashed border-[#8E8168]/45 transition-colors ${
-                        selectedPiece !== null && !isPlaced
-                          ? 'hover:bg-[#7D938B]/25 cursor-pointer'
-                          : ''
-                      }`}
+                      onPointerDown={(e) => {
+                        if (isPlaced && !isCorrectSpot) {
+                          handlePiecePointerDown(e, placedPieceIdx, slotIdx);
+                        }
+                      }}
+                      className={`relative w-full h-full transition-all ${
+                        isCorrectSpot
+                          ? 'border-none'
+                          : 'border border-dashed border-[#8E8168]/45'
+                      } ${
+                        isHovered
+                          ? 'bg-[#444D36]/30 ring-2 ring-[#444D36] z-30'
+                          : isTargetReady
+                            ? 'hover:bg-[#7D938B]/25 cursor-pointer'
+                            : ''
+                      } ${isPlaced && !isCorrectSpot ? 'cursor-grab active:cursor-grabbing' : ''}`}
                     >
                       <button
                         type="button"
-                        aria-label={`خانه جورچین ${toPersianDigits(slotIdx + 1)}`}
-                        onClick={() => {
-                          if (selectedPiece !== null) {
-                            placePieceInSlot(selectedPiece, slotIdx);
-                          } else if (isPlaced) {
-                            returnPieceToTray(slotIdx);
-                          }
-                        }}
-                        className="w-full h-full block focus:outline-none"
+                        aria-label={`خانه جورچین ${toPersianDigits(slotIdx + 1)}${
+                          isCorrectSpot ? ' قفل شده' : ''
+                        }`}
+                        className={`w-full h-full block focus:outline-none relative ${
+                          isCorrectSpot ? 'cursor-default' : 'cursor-pointer'
+                        }`}
                       >
+                        {/* Placed Piece SVG with pointer-events-none so neighbor tabs don't block clicks */}
                         {isPlaced && (
                           <div
-                            draggable={!solved}
-                            onDragStart={() => setDraggedPiece(placedPieceIdx)}
-                            className={`absolute inset-[-26%] pointer-events-auto ${
+                            className={`absolute inset-[-26%] pointer-events-none ${
                               isCorrectSpot ? 'z-10' : 'z-20'
                             }`}
                           >
@@ -340,6 +485,13 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                               edge={edges[placedPieceIdx]}
                               uid={`board-${level}`}
                             />
+                          </div>
+                        )}
+
+                        {/* Lock indicator */}
+                        {isCorrectSpot && (
+                          <div className="absolute top-1 right-1 z-30 opacity-75">
+                            <span className="sr-only">قفل شده</span>
                           </div>
                         )}
                       </button>
@@ -355,11 +507,14 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
             <div
               dir="rtl"
               data-testid="jigsaw-victory-banner"
-              className="mt-4 w-full max-w-[460px] bg-[#D6D4AD] border-2 border-[#444D36] rounded-2xl p-4 text-center shadow-md"
+              className="mt-4 w-full max-w-[460px] bg-[#D6D4AD] border-2 border-[#444D36] rounded-2xl p-4 text-center shadow-md animate-fadeIn"
             >
-              <p className="text-lg font-black text-[#3E352B]">
-                آفرین! تابلوی «{config.artworkTitle}» تکمیل شد!
-              </p>
+              <div className="flex items-center justify-center gap-2 mb-1">
+                <Check className="w-5 h-5 text-[#444D36]" />
+                <p className="text-lg font-black text-[#3E352B]">
+                  آفرین! تابلوی «{config.artworkTitle}» تکمیل شد!
+                </p>
+              </div>
               {level < JIGSAW_LEVELS.length && (
                 <button
                   type="button"
@@ -367,7 +522,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                     soundEngine.playTap();
                     setLevel((l) => Math.min(JIGSAW_LEVELS.length, l + 1));
                   }}
-                  className="mt-2.5 px-6 py-1.5 rounded-full bg-[#444D36] text-[#F5E9C7] text-sm font-bold hover:bg-[#323A27]"
+                  className="mt-2.5 px-6 py-1.5 rounded-full bg-[#444D36] text-[#F5E9C7] text-sm font-bold hover:bg-[#323A27] transition-colors"
                 >
                   رفتن به مرحله {toPersianDigits(level + 1)} ←
                 </button>
@@ -375,7 +530,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
             </div>
           )}
 
-          {/* Bottom Controls: شروع دوباره (left) & راهنما (right) matching mockup */}
+          {/* Bottom Controls: شروع دوباره (left) & راهنما (right) matching page_puzzles_a2722b3b.jpg */}
           <div
             dir="rtl"
             className="w-full max-w-[460px] flex items-center justify-between mt-5 gap-3"
@@ -398,7 +553,7 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
             </button>
 
             <span className="text-xs font-bold text-[#6C5F4E] tabular-nums">
-              {toPersianDigits(placedCorrectCount)} / {toPersianDigits(totalPieces)} صحیح
+              {toPersianDigits(placedCorrectCount)} / {toPersianDigits(totalPieces)} قفل شده
             </span>
 
             <button
@@ -437,15 +592,14 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
                     <button
                       key={pieceIdx}
                       type="button"
-                      draggable
                       data-testid={`jigsaw-piece-${pieceIdx}`}
                       aria-label={`قطعه شماره ${toPersianDigits(pieceIdx + 1)}`}
-                      onDragStart={() => setDraggedPiece(pieceIdx)}
                       onClick={() => {
                         soundEngine.playTap();
                         setSelectedPiece((prev) => (prev === pieceIdx ? null : pieceIdx));
                       }}
-                      className={`relative aspect-square p-1 rounded-xl transition-transform focus:outline-none ${
+                      onPointerDown={(e) => handlePiecePointerDown(e, pieceIdx)}
+                      className={`relative aspect-square p-1 rounded-xl transition-transform touch-none focus:outline-none cursor-grab active:cursor-grabbing ${
                         isSelected
                           ? 'bg-[#C8BE9C] ring-2 ring-[#444D36] scale-105'
                           : 'hover:bg-[#D4C7A6]'
@@ -468,6 +622,35 @@ export function JigsawGame({ onCelebrate }: JigsawGameProps) {
           </div>
         </div>
       </div>
+
+      {/* Floating Dragged Piece following the cursor / finger with smooth drop-shadow */}
+      {activeDrag !== null && (
+        <div
+          className="fixed pointer-events-none z-50 select-none touch-none"
+          style={{
+            left: activeDrag.x,
+            top: activeDrag.y,
+            width: activeDrag.size,
+            height: activeDrag.size,
+            transform: 'translate(-50%, -50%)',
+            filter: 'drop-shadow(0 14px 28px rgba(45,36,24,0.5))'
+          }}
+        >
+          <div className="w-full h-full relative">
+            <div className="absolute inset-[-26%] pointer-events-none">
+              <JigsawPieceSvg
+                pieceIndex={activeDrag.pieceIdx}
+                rows={config.rows}
+                cols={config.cols}
+                image={config.image}
+                edge={edges[activeDrag.pieceIdx]}
+                selected={true}
+                uid={`drag-${activeDrag.pieceIdx}`}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -116,6 +116,35 @@ export function isJigsawSolved(boardSlots: Record<number, number>, totalPieces: 
   return true;
 }
 
+/**
+ * Accurately finds the nearest target slot on the board for snapping a puzzle piece.
+ * Supports configurable snap margin so drops near edges snap smoothly.
+ */
+export function findNearestJigsawSlot(
+  point: { x: number; y: number },
+  boardRect: { left: number; top: number; width: number; height: number },
+  rows: number,
+  cols: number,
+  snapMargin = 32
+): number | null {
+  if (
+    point.x < boardRect.left - snapMargin ||
+    point.x > boardRect.left + boardRect.width + snapMargin ||
+    point.y < boardRect.top - snapMargin ||
+    point.y > boardRect.top + boardRect.height + snapMargin
+  ) {
+    return null;
+  }
+
+  const relX = Math.max(0, Math.min(boardRect.width - 1, point.x - boardRect.left));
+  const relY = Math.max(0, Math.min(boardRect.height - 1, point.y - boardRect.top));
+
+  const col = Math.floor((relX / boardRect.width) * cols);
+  const row = Math.floor((relY / boardRect.height) * rows);
+  return row * cols + col;
+}
+
+
 export function shuffleIndices(count: number, seedFn: () => number = Math.random): number[] {
   const arr = Array.from({ length: count }, (_, i) => i);
   for (let i = arr.length - 1; i > 0; i--) {

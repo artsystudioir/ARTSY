@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Home, Menu, Search, User, Volume2, VolumeX, X } from 'lucide-react';
+import { Home, Menu, Music, Search, User, Volume2, VolumeX, X } from 'lucide-react';
 import { ARTISTS, type Artist } from '../data/artists';
 import { ARTWORKS, getArtworkCardPosition, type Artwork } from '../data/artworks';
 import { sanitizeInput, type PublicUser } from '../utils/auth';
@@ -16,6 +16,7 @@ export type AppView =
   | 'jigsaw'
   | 'guess'
   | 'coloring'
+  | 'music'
   | 'admin';
 
 interface HeaderProps {
@@ -26,7 +27,9 @@ interface HeaderProps {
   onOpenAbout: () => void;
   onOpenContact: () => void;
   currentUser?: PublicUser | null;
-  onOpenAuth?: (tab?: 'signin' | 'signup' | 'profile' | 'favorites') => void;
+  onOpenAuth?: (
+    tab?: 'signin' | 'signup' | 'profile' | 'favorites' | 'archive' | 'quizzes' | 'accounts'
+  ) => void;
 }
 
 export function Header({
@@ -68,10 +71,10 @@ export function Header({
 
   return (
     <header className="w-full max-w-[1040px] mx-auto px-4 pt-3 pb-2 relative z-30">
-      <div className="flex items-center justify-between gap-4">
-        {/* Right in RTL: Home / Profile + Hamburger Menu (matching Illustrator top-right cluster) */}
-        <div className="flex items-center gap-2 shrink-0">
-          {currentView !== 'home' ? (
+      <div className="flex items-center justify-between gap-2 sm:gap-4">
+        {/* Right in RTL: Home / Profile + Music + Hamburger Menu */}
+        <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+          {currentView !== 'home' && (
             <button
               type="button"
               onClick={() => {
@@ -80,45 +83,61 @@ export function Header({
               }}
               aria-label="بازگشت به صفحه اصلی"
               style={{ color: 'var(--ui-accent)' }}
-              className="p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
+              className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
             >
-              <Home className="w-6 h-6" strokeWidth={2} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playTap();
-                if (onOpenAuth) {
-                  onOpenAuth(currentUser ? 'favorites' : 'signin');
-                } else {
-                  onOpenAbout();
-                }
-              }}
-              aria-label={
-                currentUser
-                  ? `حساب کاربری و علاقه‌مندی‌های ${currentUser.displayName}`
-                  : 'ورود به حساب کاربری یا عضویت'
-              }
-              style={{ color: 'var(--ui-accent)' }}
-              className="p-1 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors flex items-center justify-center shrink-0"
-            >
-              {currentUser?.avatar ? (
-                <div
-                  style={{ borderColor: 'var(--ui-card-border, #C3B693)' }}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border-2 bg-black/5 shrink-0 shadow-xs"
-                >
-                  <img
-                    src={currentUser.avatar}
-                    alt={currentUser.displayName}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ) : (
-                <User className="w-6 h-6" strokeWidth={2.2} />
-              )}
+              <Home className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2} />
             </button>
           )}
+
+          {/* User / Account & Profile Icon Button (Always present in corner) */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              if (onOpenAuth) {
+                onOpenAuth(currentUser ? 'favorites' : 'signin');
+              } else {
+                onOpenContact();
+              }
+            }}
+            aria-label={
+              currentUser
+                ? `حساب کاربری و پروفایل ${currentUser.displayName}`
+                : 'ورود به حساب کاربری یا عضویت'
+            }
+            style={{ color: 'var(--ui-accent)' }}
+            className="p-1 sm:p-1.5 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors flex items-center justify-center shrink-0"
+          >
+            {currentUser?.avatar ? (
+              <div
+                style={{ borderColor: 'var(--ui-card-border, #C3B693)' }}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border-2 bg-black/5 shrink-0 shadow-xs"
+              >
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.displayName}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : (
+              <User className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.2} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              onNavigate('music');
+            }}
+            aria-label="بخش موزیک و ترانه"
+            style={{ color: 'var(--ui-accent)' }}
+            className={`p-1.5 sm:p-2 rounded-full transition-colors ${
+              currentView === 'music' ? 'bg-[var(--ui-card-bg)]' : 'hover:bg-[var(--ui-card-bg)]'
+            }`}
+          >
+            <Music className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.2} />
+          </button>
 
           <button
             type="button"
@@ -129,9 +148,9 @@ export function Header({
             aria-label="منوی اصلی"
             aria-expanded={menuOpen}
             style={{ color: 'var(--ui-accent)' }}
-            className="p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
+            className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
-            {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" strokeWidth={2.2} />}
+            {menuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.2} />}
           </button>
         </div>
 
@@ -140,7 +159,8 @@ export function Header({
           currentView === 'detail' ||
           currentView === 'history' ||
           currentView === 'artists' ||
-          currentView === 'artist') && (
+          currentView === 'artist' ||
+          currentView === 'music') && (
           <button
             type="button"
             onClick={() => {
@@ -148,9 +168,9 @@ export function Header({
               onNavigate('home');
             }}
             aria-label="صفحه اصلی آرت‌زی"
-            className="flex flex-col items-center group focus:outline-none"
+            className="flex flex-col items-center group focus:outline-none shrink-0"
           >
-            <div className="w-[140px] sm:w-[172px] h-[56px] sm:h-[69px] overflow-hidden">
+            <div className="w-[116px] sm:w-[172px] h-[46px] sm:h-[69px] overflow-hidden">
               <img
                 src="/assets/aistudio/logo2_a40b83cb.png"
                 alt="آرت‌زی ARTSY"
@@ -161,13 +181,13 @@ export function Header({
         )}
 
         {/* Left in RTL: Mute audio toggle */}
-        <div className="flex items-center gap-2 shrink-0 min-w-[76px] justify-end">
+        <div className="flex items-center gap-2 shrink-0 min-w-[40px] sm:min-w-[76px] justify-end">
           <button
             type="button"
             onClick={handleToggleMute}
             aria-label={muted ? 'فعال‌سازی صدا' : 'قطع صدا'}
             style={{ color: 'var(--ui-accent)' }}
-            className="p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
+            className="p-1.5 sm:p-2 rounded-full hover:bg-[var(--ui-card-bg)] transition-colors"
           >
             {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
           </button>
@@ -288,9 +308,17 @@ export function Header({
               ? [
                   {
                     label: currentUser
-                      ? `حساب کاربری و علاقه‌مندی‌ها (${currentUser.displayName})`
+                      ? `حساب کاربری (${currentUser.displayName})`
                       : 'ورود / ایجاد حساب کاربری',
                     action: () => onOpenAuth(currentUser ? 'favorites' : 'signin')
+                  },
+                  {
+                    label: 'شاهکارهای موردعلاقه (علاقه‌مندی‌ها)',
+                    action: () => onOpenAuth('favorites')
+                  },
+                  {
+                    label: 'آرشیو تابلوهای من',
+                    action: () => onOpenAuth('archive')
                   }
                 ]
               : []),
@@ -300,6 +328,7 @@ export function Header({
             { label: 'بازی جورچین', action: () => onNavigate('jigsaw') },
             { label: 'بازی حدس بزن!', action: () => onNavigate('guess') },
             { label: 'دست به قلم شو! (رنگ‌آمیزی)', action: () => onNavigate('coloring') },
+            { label: 'موزیک و ترانه‌ها', action: () => onNavigate('music') },
             { label: 'درباره ما', action: onOpenAbout },
             { label: 'راه‌های ارتباطی', action: onOpenContact }
           ].map((item) => (

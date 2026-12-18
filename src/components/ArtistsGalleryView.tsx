@@ -36,6 +36,9 @@ function matchesMovementFilter(movement: string, filter: MovementFilterId): bool
   return (
     movement.includes('امپرسیونیسم') ||
     movement.includes('اکسپرسیونیسم') ||
+    movement.includes('مدرن') ||
+    movement.includes('کوبیسم') ||
+    movement.includes('فوویسم') ||
     movement.includes('سوررئالیسم') ||
     movement.includes('آرت نوو') ||
     movement.includes('اوکی‌یوئه')

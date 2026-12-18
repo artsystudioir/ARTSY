@@ -6,7 +6,7 @@ import { soundEngine } from '../utils/soundEngine';
 
 interface QuizViewProps {
   level: number;
-  onComplete: (level: number, passed: boolean) => void;
+  onComplete: (level: number, passed: boolean, score?: number, total?: number) => void;
   onBackHome: () => void;
 }
 
@@ -46,7 +46,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
     if (timeLeft === 0 && !result) {
       const evaluated = evaluateQuiz(quizConfig.questions, answers, quizConfig.passScore);
       setResult(evaluated);
-      onComplete(quizConfig.level, evaluated.passed);
+      onComplete(quizConfig.level, evaluated.passed, evaluated.correctCount, evaluated.total);
     }
   }, [timeLeft, result, quizConfig, answers, onComplete]);
 
@@ -56,7 +56,7 @@ export function QuizView({ level, onComplete, onBackHome }: QuizViewProps) {
   const handleFinish = () => {
     const evaluated = evaluateQuiz(quizConfig.questions, answers, quizConfig.passScore);
     setResult(evaluated);
-    onComplete(quizConfig.level, evaluated.passed);
+    onComplete(quizConfig.level, evaluated.passed, evaluated.correctCount, evaluated.total);
   };
 
   if (result) {

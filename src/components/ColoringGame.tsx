@@ -15,13 +15,6 @@ import { soundEngine } from '../utils/soundEngine';
 
 type ToolMode = 'fill' | 'brush' | 'spray' | 'eraser' | 'eyedropper';
 
-interface FillAction {
-  kind: 'fill';
-  regionId: string;
-  prevColor: string;
-  nextColor: string;
-}
-
 const PALETTE_SWATCHES = [
   '#0D6EBD',
   '#1E3A8A',
@@ -45,194 +38,373 @@ export function ColoringGame() {
   const [activeColor, setActiveColor] = useState('#0D6EBD');
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const [regionFills, setRegionFills] = useState<Record<string, string>>({});
-  const [undoStack, setUndoStack] = useState<FillAction[]>([]);
-  const [redoStack, setRedoStack] = useState<FillAction[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
-  const freehandCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const paintCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const colorPickerInputRef = useRef<HTMLInputElement | null>(null);
+  const lineArtDataRef = useRef<Uint8ClampedArray | null>(null);
   const drawingRef = useRef(false);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 
-  // Reset fills & freehand layer when switching template
+  const undoStackRef = useRef<ImageData[]>([]);
+  const redoStackRef = useRef<ImageData[]>([]);
+
+  const pushUndoSnapshot = () => {
+    const canvas = paintCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    undoStackRef.current.push(snapshot);
+    if (undoStackRef.current.length > 20) {
+      undoStackRef.current.shift();
+    }
+    redoStackRef.current = [];
+    setCanUndo(true);
+    setCanRedo(false);
+  };
+
+  // Load and prepare the template image and initialize the canvas
   useEffect(() => {
-    setRegionFills({});
-    setUndoStack([]);
-    setRedoStack([]);
-    const canvas = freehandCanvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx?.clearRect(0, 0, canvas.width, canvas.height);
-    }
-  }, [template.id]);
+    const canvas = paintCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
 
-  const handleRegionClick = (regionId: string) => {
-    if (tool === 'eyedropper') {
-      const sampled = regionFills[regionId] ?? '#FFFFFF';
-      setActiveColor(sampled);
-      setTool('fill');
-      soundEngine.playTap();
-      return;
-    }
+    // Reset stacks on template change
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    setCanUndo(false);
+    setCanRedo(false);
+    lineArtDataRef.current = null;
 
-    if (tool === 'fill' || tool === 'eraser') {
-      const targetColor = tool === 'eraser' ? '#FFFFFF' : activeColor;
-      const prevColor = regionFills[regionId] ?? '#FFFFFF';
-      if (prevColor === targetColor) return;
+    // Initialize paint canvas with crisp pure white
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      setRegionFills((prev) => ({ ...prev, [regionId]: targetColor }));
-      setUndoStack((prev) => [
-        ...prev,
-        { kind: 'fill', regionId, prevColor, nextColor: targetColor }
-      ]);
-      setRedoStack([]);
-      soundEngine.playSnap();
-    }
-  };
+    // Save initial blank snapshot
+    const initialSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    undoStackRef.current.push(initialSnapshot);
 
-  const handleUndo = () => {
-    if (undoStack.length === 0) return;
-    soundEngine.playTap();
-    const last = undoStack[undoStack.length - 1];
-    setUndoStack((s) => s.slice(0, -1));
-    setRedoStack((s) => [...s, last]);
-    setRegionFills((prev) => ({ ...prev, [last.regionId]: last.prevColor }));
-  };
+    // Load line-art image for flood-fill boundary detection
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = template.image;
+    img.onload = () => {
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = template.width;
+      offCanvas.height = template.height;
+      const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+      if (offCtx) {
+        offCtx.drawImage(img, 0, 0, template.width, template.height);
+        lineArtDataRef.current = offCtx.getImageData(0, 0, template.width, template.height).data;
+      }
+    };
+  }, [template.id, template.image, template.width, template.height]);
 
-  const handleRedo = () => {
-    if (redoStack.length === 0) return;
-    soundEngine.playTap();
-    const next = redoStack[redoStack.length - 1];
-    setRedoStack((s) => s.slice(0, -1));
-    setUndoStack((s) => [...s, next]);
-    setRegionFills((prev) => ({ ...prev, [next.regionId]: next.nextColor }));
-  };
-
-  const handleClearAll = () => {
-    soundEngine.playTap();
-    setRegionFills({});
-    setUndoStack([]);
-    setRedoStack([]);
-    const canvas = freehandCanvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx?.clearRect(0, 0, canvas.width, canvas.height);
-    }
-  };
-
-  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = freehandCanvasRef.current;
+  const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = paintCanvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = Math.max(0, Math.min(canvas.width - 1, Math.floor((e.clientX - rect.left) * scaleX)));
+    const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((e.clientY - rect.top) * scaleY)));
+    return { x, y };
+  };
+
+  const handleFloodFill = (startX: number, startY: number) => {
+    const canvas = paintCanvasRef.current;
+    const lineArt = lineArtDataRef.current;
+    if (!canvas || !lineArt) return;
+
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    const getLum = (x: number, y: number) => {
+      const idx = (y * width + x) * 4;
+      return 0.299 * lineArt[idx] + 0.587 * lineArt[idx + 1] + 0.114 * lineArt[idx + 2];
     };
+
+    // If user clicked directly on a black line contour, find the nearest interior non-line pixel
+    let seedX = startX;
+    let seedY = startY;
+    if (getLum(seedX, seedY) < 135) {
+      let found = false;
+      for (let r = 1; r <= 8 && !found; r++) {
+        for (let dx = -r; dx <= r && !found; dx++) {
+          for (let dy = -r; dy <= r && !found; dy++) {
+            const nx = seedX + dx;
+            const ny = seedY + dy;
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+              if (getLum(nx, ny) >= 155) {
+                seedX = nx;
+                seedY = ny;
+                found = true;
+              }
+            }
+          }
+        }
+      }
+      if (!found) return;
+    }
+
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const paint32 = new Uint32Array(imgData.data.buffer);
+
+    // Target color to replace
+    const targetVal = paint32[seedY * width + seedX];
+
+    // Compute active color 32-bit (little-endian RGBA / ABGR)
+    const r = parseInt(activeColor.slice(1, 3), 16);
+    const g = parseInt(activeColor.slice(3, 5), 16);
+    const b = parseInt(activeColor.slice(5, 7), 16);
+    const fillVal = (255 << 24) | (b << 16) | (g << 8) | r;
+
+    if (targetVal === fillVal) return;
+
+    pushUndoSnapshot();
+
+    // High performance 32-bit Queue Flood Fill
+    const total = width * height;
+    const queue = new Int32Array(total);
+    let qHead = 0;
+    let qTail = 0;
+
+    queue[qTail++] = (seedY << 16) | seedX;
+    const visited = new Uint8Array(total);
+    visited[seedY * width + seedX] = 1;
+
+    while (qHead < qTail) {
+      const val = queue[qHead++];
+      const qx = val & 0xffff;
+      const qy = val >> 16;
+      const idx = qy * width + qx;
+
+      paint32[idx] = fillVal;
+
+      const neighbors = [
+        qx > 0 ? idx - 1 : -1,
+        qx < width - 1 ? idx + 1 : -1,
+        qy > 0 ? idx - width : -1,
+        qy < height - 1 ? idx + width : -1
+      ];
+
+      for (let i = 0; i < 4; i++) {
+        const nIdx = neighbors[i];
+        if (nIdx < 0 || visited[nIdx]) continue;
+
+        // Boundary check: line art contour threshold
+        const lb = nIdx * 4;
+        const lum = 0.299 * lineArt[lb] + 0.587 * lineArt[lb + 1] + 0.114 * lineArt[lb + 2];
+        if (lum < 130) continue;
+
+        // Color check: only fill matching target color
+        if (paint32[nIdx] !== targetVal) continue;
+
+        visited[nIdx] = 1;
+        const nx = nIdx % width;
+        const ny = (nIdx / width) | 0;
+        queue[qTail++] = (ny << 16) | nx;
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    soundEngine.playSnap();
+  };
+
+  const handleEyedropper = (x: number, y: number) => {
+    const canvas = paintCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const pixel = ctx.getImageData(x, y, 1, 1).data;
+    const hex = `#${((1 << 24) + (pixel[0] << 16) + (pixel[1] << 8) + pixel[2])
+      .toString(16)
+      .slice(1)
+      .toUpperCase()}`;
+    setActiveColor(hex);
+    setTool('fill');
+    soundEngine.playTap();
   };
 
   const paintSpray = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
     ctx.fillStyle = activeColor;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const radius = Math.random() * 14;
-      ctx.fillRect(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, 2, 2);
+      const radius = Math.random() * 18;
+      ctx.fillRect(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, 2.5, 2.5);
     }
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (tool !== 'brush' && tool !== 'spray' && tool !== 'eraser') return;
-    const canvas = freehandCanvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
+    const { x, y } = getCanvasCoords(e);
 
+    if (tool === 'eyedropper') {
+      handleEyedropper(x, y);
+      return;
+    }
+
+    if (tool === 'fill') {
+      handleFloodFill(x, y);
+      return;
+    }
+
+    // Brush, spray, eraser: start stroke
+    const canvas = paintCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    pushUndoSnapshot();
     drawingRef.current = true;
-    const { x, y } = getCanvasPoint(e);
+    lastPointRef.current = { x, y };
+
     if (tool === 'spray') {
       paintSpray(ctx, x, y);
     } else {
       ctx.beginPath();
-      ctx.moveTo(x, y);
+      ctx.arc(x, y, tool === 'eraser' ? 12 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = tool === 'eraser' ? '#FFFFFF' : activeColor;
+      ctx.fill();
     }
     soundEngine.playTap();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
-    const canvas = freehandCanvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
+    if (!drawingRef.current || !lastPointRef.current) return;
+    const canvas = paintCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
 
-    const { x, y } = getCanvasPoint(e);
+    const { x, y } = getCanvasCoords(e);
+
     if (tool === 'spray') {
       paintSpray(ctx, x, y);
-    } else if (tool === 'eraser') {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.lineTo(x, y);
-      ctx.lineWidth = 16;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
+      lastPointRef.current = { x, y };
     } else if (tool === 'brush') {
+      ctx.beginPath();
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
       ctx.lineTo(x, y);
       ctx.strokeStyle = activeColor;
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 8;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.stroke();
+      lastPointRef.current = { x, y };
+    } else if (tool === 'eraser') {
+      ctx.beginPath();
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 24;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      lastPointRef.current = { x, y };
     }
   };
 
   const handlePointerUp = () => {
     drawingRef.current = false;
+    lastPointRef.current = null;
+  };
+
+  const handleUndo = () => {
+    const canvas = paintCanvasRef.current;
+    if (!canvas || undoStackRef.current.length <= 1) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    soundEngine.playTap();
+    // Current state becomes top of redo
+    const current = undoStackRef.current.pop()!;
+    redoStackRef.current.push(current);
+
+    // Apply previous state
+    const previous = undoStackRef.current[undoStackRef.current.length - 1];
+    ctx.putImageData(previous, 0, 0);
+
+    setCanUndo(undoStackRef.current.length > 1);
+    setCanRedo(true);
+  };
+
+  const handleRedo = () => {
+    const canvas = paintCanvasRef.current;
+    if (!canvas || redoStackRef.current.length === 0) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    soundEngine.playTap();
+    const next = redoStackRef.current.pop()!;
+    undoStackRef.current.push(next);
+    ctx.putImageData(next, 0, 0);
+
+    setCanUndo(true);
+    setCanRedo(redoStackRef.current.length > 0);
+  };
+
+  const handleClearAll = () => {
+    const canvas = paintCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    soundEngine.playTap();
+    pushUndoSnapshot();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   };
 
   const handleExportPng = () => {
-    const svgEl = document.getElementById('coloring-vector-svg');
-    const freeCanvas = freehandCanvasRef.current;
-    if (!svgEl) return;
+    const paintCanvas = paintCanvasRef.current;
+    if (!paintCanvas) return;
 
-    const serializer = new XMLSerializer();
-    const svgStr = serializer.serializeToString(svgEl);
-    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
+    const out = document.createElement('canvas');
+    out.width = template.width;
+    out.height = template.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
 
+    // Draw paint background & colors
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(paintCanvas, 0, 0);
+
+    // Blend line-art image on top with multiply mode
     const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = template.image;
     img.onload = () => {
-      const out = document.createElement('canvas');
-      out.width = 1200;
-      out.height = 840;
-      const ctx = out.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, out.width, out.height);
-        ctx.drawImage(img, 0, 0, out.width, out.height);
-        if (freeCanvas) {
-          ctx.drawImage(freeCanvas, 0, 0, out.width, out.height);
-        }
-        const a = document.createElement('a');
-        a.download = `artsy-${template.id}.png`;
-        a.href = out.toDataURL('image/png');
-        a.click();
-      }
-      URL.revokeObjectURL(url);
-    };
-    img.src = url;
-    soundEngine.playCelebration();
-  };
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(img, 0, 0, out.width, out.height);
+      ctx.globalCompositeOperation = 'source-over';
 
-  const isFreehandActive = tool === 'brush' || tool === 'spray';
+      const a = document.createElement('a');
+      a.download = `artsy-${template.id}.png`;
+      a.href = out.toDataURL('image/png');
+      a.click();
+      soundEngine.playCelebration();
+    };
+  };
 
   return (
     <div className="max-w-[780px] mx-auto px-4 pt-3 pb-10">
-      {/* Masterpiece Line-Art Template Switcher */}
+      {/* Template Switcher Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-2xl font-black text-[#3E352B]">دست به قلم شو!</h1>
           <p className="text-xs text-[#6C5F4E]">
-            {template.title} · {template.artist} (روی هر بخش کلیک کنید یا با قلم‌مو رنگ بزنید)
+            {template.title} · {template.artist} (روی هر بخش کلیک کنید تا رنگ شود یا با قلم‌مو نقاشی کنید)
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="انتخاب طرح خطی">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="انتخاب طرح خطی نقاشی">
           {COLORING_TEMPLATES.map((tpl, idx) => (
             <button
               key={tpl.id}
@@ -255,56 +427,36 @@ export function ColoringGame() {
         </div>
       </div>
 
-      {/* Main Coloring Canvas Box matching page_paint_b141600d.jpg */}
-      <div className="max-w-[600px] mx-auto bg-white border-[3px] border-[#C7BA97] rounded-[12px] overflow-hidden shadow-md relative">
-        <svg
-          id="coloring-vector-svg"
-          data-testid="coloring-svg"
-          viewBox={template.viewBox}
-          className="w-full h-auto block select-none"
-        >
-          {template.regions.map((region) => {
-            const fill = regionFills[region.id] ?? '#FFFFFF';
-            return (
-              <path
-                key={region.id}
-                data-testid={`region-${region.id}`}
-                d={region.d}
-                fill={fill}
-                stroke="#181510"
-                strokeWidth={region.strokeWidth ?? 2.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                onClick={() => handleRegionClick(region.id)}
-                className="cursor-pointer hover:brightness-95 transition-[filter]"
-              />
-            );
-          })}
-          {template.accentLines.map((line, idx) => (
-            <path
-              key={idx}
-              d={line.d}
-              fill="none"
-              stroke="#181510"
-              strokeWidth={line.strokeWidth ?? 2}
-              strokeLinecap="round"
-              pointerEvents="none"
-            />
-          ))}
-        </svg>
-
-        {/* Freehand Brush / Spray Overlay Canvas */}
+      {/* Main Interactive Coloring Box with User Vector Line-Art Overlay */}
+      <div
+        className="max-w-[540px] mx-auto bg-white border-[3px] border-[#C7BA97] rounded-[12px] overflow-hidden shadow-md relative select-none"
+        style={{ aspectRatio: `${template.width} / ${template.height}` }}
+      >
+        {/* Underneath: Interactive Paint Canvas (stores fills, brush, spray) */}
         <canvas
-          ref={freehandCanvasRef}
-          width={600}
-          height={420}
+          ref={paintCanvasRef}
+          data-testid="coloring-canvas"
+          width={template.width}
+          height={template.height}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          className={`absolute inset-0 w-full h-full ${
-            isFreehandActive ? 'pointer-events-auto cursor-crosshair' : 'pointer-events-none'
+          className={`w-full h-full block select-none touch-none ${
+            tool === 'eyedropper'
+              ? 'cursor-crosshair'
+              : tool === 'fill'
+                ? 'cursor-pointer'
+                : 'cursor-crosshair'
           }`}
+        />
+
+        {/* Top: Pure User-Attached Vector Drawing blended with 'multiply' (keeps black lines 100% crisp) */}
+        <img
+          src={template.image}
+          alt={template.title}
+          className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
+          style={{ mixBlendMode: 'multiply' }}
         />
       </div>
 
@@ -321,7 +473,7 @@ export function ColoringGame() {
             setTool('fill');
             setPaletteOpen((v) => !v);
           }}
-          aria-label="پالت رنگ و سطل پرکردن"
+          aria-label="سطل رنگ و پرکردن بخش‌ها"
           aria-pressed={tool === 'fill'}
           className={`w-14 h-14 rounded-xl flex items-center justify-center transition-all ${
             tool === 'fill'
@@ -427,7 +579,7 @@ export function ColoringGame() {
         <button
           type="button"
           onClick={handleUndo}
-          disabled={undoStack.length === 0}
+          disabled={!canUndo}
           aria-label="بازگشت"
           className="w-14 h-14 rounded-xl flex items-center justify-center text-[#5E4A35] hover:bg-[#E7DCB9] disabled:opacity-35 disabled:cursor-not-allowed transition-all"
         >
@@ -437,7 +589,7 @@ export function ColoringGame() {
         <button
           type="button"
           onClick={handleRedo}
-          disabled={redoStack.length === 0}
+          disabled={!canRedo}
           aria-label="پیشروی"
           className="w-14 h-14 rounded-xl flex items-center justify-center text-[#5E4A35] hover:bg-[#E7DCB9] disabled:opacity-35 disabled:cursor-not-allowed transition-all"
         >
@@ -445,7 +597,7 @@ export function ColoringGame() {
         </button>
       </div>
 
-      {/* Expandable / Quick Color Swatch Strip */}
+      {/* Expandable Quick Color Swatch Strip */}
       <div
         className={`max-w-[520px] mx-auto mt-5 bg-[#E7DCB9] border border-[#B5A888] rounded-2xl p-3 transition-all ${
           paletteOpen ? 'ring-2 ring-[#5E4A35]/40' : ''
@@ -480,7 +632,7 @@ export function ColoringGame() {
         </div>
       </div>
 
-      {/* Action Buttons: Clear & Save PNG */}
+      {/* Action Buttons: Clear Canvas & Save PNG */}
       <div className="flex items-center justify-center gap-3 mt-4">
         <button
           type="button"
